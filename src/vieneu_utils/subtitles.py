@@ -42,6 +42,9 @@ NON_LATIN_STOP_PATTERN = "|".join(
 _NON_LATIN_STOP = re.compile(NON_LATIN_STOP_PATTERN)
 # Chữ Hán/kana: một ký tự ~ một từ, nên tính gấp đôi khi so với MIN_UNIT_CHARS.
 _CJK_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")
+# Khi tách từng câu, nhận cả "好?!再见" không có khoảng trắng sau dấu Latin.
+_SENTENCE_STOP = re.compile(rf"{NON_LATIN_STOP_PATTERN}|(?<=[?!])(?={_CJK_CHAR.pattern})")
+_END_MARKS = "。！？।.!?…" + CLOSING_MARKS
 # Sau dấu câu Nhật/Trung không có khoảng trắng; gộp câu cũng không được chèn.
 _CJK_PUNCT_END = ("。", "！", "？", "、", "，")
 
@@ -81,28 +84,39 @@ def _join(a: str, b: str) -> str:
     return f"{a}{b}" if a.rstrip(CLOSING_MARKS).endswith(_CJK_PUNCT_END) else f"{a} {b}"
 
 
-def build_units(text: str) -> list[Unit]:
-    """Chia văn bản (có thể chứa thẻ ``[nghỉ Ns]``) thành các đơn vị đọc."""
+def build_units(text: str, *, sentence_pause_ms: int = 0) -> list[Unit]:
+    """Tách theo câu và thẻ nghỉ. Chỉ gộp câu ngắn khi dùng nhịp tự động."""
+    custom_gap = sentence_pause_ms / 1000
+    sentence_gap = custom_gap or V3_GAP_SILENCE["sentence"]
+    paragraph_gap = max(custom_gap, V3_GAP_SILENCE["para"])
+    stop = _SENTENCE_STOP if custom_gap else _NON_LATIN_STOP
     units: list[Unit] = []
     for seg, pause in split_pauses(text):
         seg_units: list[Unit] = []
         paragraphs = [p for p in _NEWLINES.split(seg) if p.strip()]
         for para in paragraphs:
             sentences = [
-                s for piece in _NON_LATIN_STOP.split(para) if piece.strip()
+                s for piece in stop.split(para) if piece.strip()
                 for s in (split_into_sentences(piece) or [piece.strip()])
             ] or [para.strip()]
             for i, sentence in enumerate(sentences):
-                gap = V3_GAP_SILENCE["para"] if i == len(sentences) - 1 else V3_GAP_SILENCE["sentence"]
+                gap = paragraph_gap if i == len(sentences) - 1 else sentence_gap
                 prev = seg_units[-1] if seg_units else None
-                # Gộp vào đơn vị trước nếu đơn vị trước còn quá ngắn.
-                if prev is not None and _effective_len(prev.text) < MIN_UNIT_CHARS:
+                # Giữ cụm dấu trên câu trước, kể cả khi thẻ nghỉ đứng trước dấu chấm.
+                if custom_gap and not sentence.strip(_END_MARKS):
+                    if prev is not None:
+                        prev.text += sentence
+                        prev.pause_after = gap
+                    elif units and units[-1].text:
+                        units[-1].text += sentence
+                    continue
+                if not custom_gap and prev is not None and _effective_len(prev.text) < MIN_UNIT_CHARS:
                     prev.text = _join(prev.text, sentence)
                     prev.pause_after = gap
                 else:
                     seg_units.append(Unit(sentence, gap))
         # Đơn vị cuối quá ngắn thì gộp ngược vào đơn vị trước (cùng đoạn thẻ nghỉ).
-        if len(seg_units) > 1 and _effective_len(seg_units[-1].text) < MIN_UNIT_CHARS:
+        if not custom_gap and len(seg_units) > 1 and _effective_len(seg_units[-1].text) < MIN_UNIT_CHARS:
             last = seg_units.pop()
             seg_units[-1].text = _join(seg_units[-1].text, last.text)
             seg_units[-1].pause_after = last.pause_after

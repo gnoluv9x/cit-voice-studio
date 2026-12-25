@@ -22,6 +22,16 @@ def test_chua_co_file_thi_rong():
     assert ui_prefs.load() == {}
 
 
+def test_interface_language_persists_independently_of_voice(client):
+    endpoint = "/api/ui/prefs"
+    client.put(endpoint, json={"defaultVoiceId": "Trúc Ly", "uiLanguage": "en"})
+    for invalid in ("zh", "", None, ["en"]):
+        client.put(endpoint, json={"uiLanguage": invalid})
+    assert client.get(endpoint).json() == {"defaultVoiceId": "Trúc Ly", "uiLanguage": "en"}
+    client.put(endpoint, json={"uiLanguage": "vi"})
+    assert ui_prefs.load()["uiLanguage"] == "vi"
+
+
 def test_luu_roi_doc_lai_va_gop_tung_phan():
     ui_prefs.update({"theme": "dark"})
     ui_prefs.update({"playbackSpeed": 1.25, "autoPlayOnGenerate": False})
@@ -69,3 +79,13 @@ def test_trang_web_la_khong_doi_duoc(client):
                    headers={"Origin": "https://evil.example"})
     assert r.status_code == 403
     assert ui_prefs.load() == {}
+
+
+def test_sentence_pause_pref(client):
+    url = "/api/ui/prefs"
+    client.put(url, json={"uiLanguage": "en", "sentencePauseMs": 800})
+    for value in (-100, 250, True, 3100, "500"):
+        client.put(url, json={"sentencePauseMs": value})
+    assert client.get(url).json() == {"uiLanguage": "en", "sentencePauseMs": 800}
+    client.put(url, json={"sentencePauseMs": 0})
+    assert client.get(url).json()["sentencePauseMs"] == 0

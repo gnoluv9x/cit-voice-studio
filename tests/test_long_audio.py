@@ -279,3 +279,58 @@ def test_phu_de_nghi_tu_nhien_bu_thieu_the_nghi_chen_du(tmp_path):
     assert n == 3 * SR + gap1 + SR
     assert cues[1].start == pytest.approx((SR + gap1) / SR)
     assert cues[2].start == pytest.approx((2 * SR + gap1 + SR) / SR)
+
+
+def test_sentence_pause_audio(api):
+    client, _ = api
+    url = "/api/tts/generate"
+    payload = {"text": "Một. Hai."}
+    old = client.post(url, json=payload)
+    auto = client.post(url, json={**payload, "sentence_pause_ms": 0})
+    assert old.content == auto.content
+    res = client.post(url, json={**payload, "sentence_pause_ms": 800})
+    assert sf.info(io.BytesIO(res.content)).frames == 800 + round(SR * 0.8)
+    for bad in (-100, 250, 3100, True, "500"):
+        assert client.post(url, json={**payload, "sentence_pause_ms": bad}).status_code == 422
+
+
+@pytest.mark.parametrize("subtitles", [False, True])
+def test_sentence_pause_history(api, subtitles):
+    client, _ = api
+    payload = {"text": "Một. Hai.", "subtitles": subtitles, "sentence_pause_ms": 800}
+    res = client.post("/api/tts/generate-to-history", json=payload)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    audio = client.get(body["entry"]["audio_url"])
+    assert sf.info(io.BytesIO(audio.content)).frames == 7200
+    assert bool(body["srt"]) == subtitles
+    assert body["duration_seconds"] == pytest.approx(0.9)
+
+
+def test_sentence_pause_speed(tmp_path, monkeypatch):
+    def change_speed(wav, speed):
+        assert speed == 1.5
+        return np.full(SR // 2, 0.1, dtype=np.float32)
+
+    monkeypatch.setattr(ws, "_apply_speed", change_speed)
+    samples = ws._synthesize_to_file(
+        "Một. Hai.", SR, _infer_theo_do_dai, tmp_path / "speed.wav",
+        speed=1.5, sentence_pause_ms=800,
+    )
+    assert samples == round(1.8 * SR)
+
+
+@pytest.mark.parametrize("sr", [24000, 44100, 48000])
+def test_sentence_pause_edges_and_tags(tmp_path, sr):
+    def infer(seg):
+        # Mỗi câu gồm 1 giây tiếng và hai mép im lặng 20 ms.
+        return np.pad(np.full(sr, 0.2, dtype=np.float32), sr // 50)
+
+    samples, cues = ws._synthesize_with_cues_to_file(
+        "你好。今天好吗？[nghỉ 2s]再见！", sr, infer, tmp_path / "cjk.wav",
+        sentence_pause_ms=800,
+    )
+    assert len(cues) == 3
+    assert cues[1].start == pytest.approx(1.8)
+    assert cues[2].start - cues[1].end == pytest.approx(2)
+    assert samples == round(sr * 5.88)

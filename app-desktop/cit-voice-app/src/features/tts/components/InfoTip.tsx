@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import type React from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useUiText } from "../ui-language";
 
 interface InfoTipProps {
   children: React.ReactNode;
@@ -13,6 +14,8 @@ interface InfoTipProps {
  * Bấm thay vì rê chuột vì tooltip `title` hiện chậm, bị cắt và không có trên màn cảm ứng.
  */
 export function InfoTip({ label, children }: InfoTipProps) {
+  const tr = useUiText();
+
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -57,7 +60,7 @@ export function InfoTip({ label, children }: InfoTipProps) {
       <button
         aria-controls={panelId}
         aria-expanded={open}
-        aria-label={`Giải thích ${label}`}
+        aria-label={tr("Giải thích {0}", label)}
         className="info-tip-button"
         onClick={(e) => {
           // Nút nằm trong <label> của công tắc: không được bật/tắt công tắc.

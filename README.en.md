@@ -39,6 +39,11 @@ No account · No Internet needed after install · Your text and voices never lea
 | 🎧 **Podcasts, dialogues** | 🎬 **Dubbing from subtitles** | 🔌 **API for other apps** |
 | One voice per character, merged into a single audio file. | Drop in an `.srt` file and the speech lands exactly on the video's timestamps. | Call it from scripts, other software or AI agents at `http://127.0.0.1:8001`. |
 
+### Custom build 1.0.10
+
+- Choose Vietnamese or English and download Kokoro v1.1-zh ONNX FP32 in Settings. You can dismiss the error dialog if installation fails.
+- Adjust speed, pauses between sentences, and subtitles in the lower left of the text reader.
+
 ### What's new in 1.0.8
 
 - **Security fix** for the NVIDIA GPU builds, following the VieNeu-TTS 3.8.6 fix ([GHSA-v89x-433c-4w5r](https://github.com/pnnbao97/VieNeu-TTS/security/advisories/GHSA-v89x-433c-4w5r)): downloaded models can no longer run bundled code on your machine. The app only downloads models from fixed sources, so it was not exploitable before; this closes it for good.
@@ -156,6 +161,7 @@ The Linux and macOS packages include a detailed `HUONG-DAN.txt` guide (in Vietna
 - The **pronunciation dictionary** works here too, handy for names and abbreviations, e.g. `CIT` → `C I T`, `km` → `kilometers`.
 
 ### Native voices with Kokoro (new in 1.0.6)
+- For Mandarin, open **Cài đặt → Mô hình AI → Quản lý mô hình AI**, find **Kokoro v1.1-zh**, and click **Tải về & Áp dụng**. This standalone FP32 ONNX model runs on CPU and includes 100 Mandarin voices and 3 English voices at 24 kHz. The app downloads about 393 MB of model and voice files and installs the Mandarin phonemizer automatically.
 - Download **Kokoro** in **Cài đặt → Mô hình** (~350 MB; on first use the app also installs a ~22 MB phonemizer) to get **41 native voices**: English (US, UK), Spanish, French, Italian, Portuguese, Hindi. Japanese (~52 MB download, ~250 MB on disk) and Chinese (~25 MB) are added with a button under the Kokoro entry. 24 kHz audio.
 - Each voice is a native speaker of one language; picking a voice switches **Ngôn ngữ văn bản** (Text language) to it. English has the best and most voices.
 - **Does not read Vietnamese**, cannot clone voices, has no emotion tags; the pronunciation dictionary (written for Vietnamese) does not apply. Pause tags work as usual.

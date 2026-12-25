@@ -43,6 +43,73 @@ function load(name, overrides = {}) {
   };
 }
 
+test("đổi ngôn ngữ giao diện, giữ nguyên tên riêng và tham số", () => {
+  const { translator, uiLanguage } = load("ui-text.ts", {
+    require: (name) => {
+      assert.equal(name, "./en.json");
+      return require("../src/features/tts/en.json");
+    },
+  });
+  assert.equal(uiLanguage("en"), "en");
+  assert.equal(uiLanguage("zh"), "vi");
+  assert.equal(uiLanguage(undefined), "vi");
+  const en = translator("en");
+  assert.equal(en("Cài đặt"), "Settings");
+  assert.equal(en("Ngôn ngữ giao diện"), "Interface language");
+  assert.equal(en("Nghỉ giữa các câu"), "Pause between sentences");
+  assert.equal(en("Tự động"), "Automatic");
+  assert.equal(en("Tiếng Trung"), "Chinese");
+  const { voiceOptionLabel } = load("voice-label.ts");
+  const voice = {
+    name: "Minh Đức",
+    description: "Nam · Bắc · Phong cách đọc truyện",
+    gender: "male",
+    region: "North",
+  };
+  assert.equal(
+    voiceOptionLabel(voice, en),
+    "Minh Đức - Male, Northern · Narration"
+  );
+  assert.equal(
+    voiceOptionLabel(voice, translator("vi")),
+    "Minh Đức - Nam, miền Bắc · Đọc truyện"
+  );
+  assert.equal(
+    en("Đang nạp Kokoro từ ổ đĩa vào bộ nhớ..."),
+    "Loading Kokoro from disk…"
+  );
+  assert.equal(en("Đóng thông báo lỗi"), "Dismiss error");
+  assert.equal(en("Giọng riêng"), "Giọng riêng");
+  assert.equal(
+    en("Nghe thử giọng {0}", "Trúc Ly $&"),
+    "Preview voice Trúc Ly $&"
+  );
+  assert.equal(
+    translator("vi")("Nghe thử giọng {0}", "Trúc Ly"),
+    "Nghe thử giọng Trúc Ly"
+  );
+});
+
+test("bản dịch tiếng Anh giữ nguyên các tham số của giao diện", () => {
+  const messages = require("../src/features/tts/en.json");
+  const params = (text) => (text.match(/\{\d+\}/g) ?? []).sort();
+  for (const [source, translated] of Object.entries(messages)) {
+    assert.ok(translated.trim(), source);
+    assert.deepEqual(params(translated), params(source), source);
+  }
+});
+
+test("đổi đoạn mẫu theo tiếng mặc định và giữ nguyên nội dung đã sửa", () => {
+  const { DEFAULT_TEXT, sampleForModel } = load("model-sample.ts");
+  const chinese = sampleForModel(DEFAULT_TEXT, "zh");
+  assert.match(chinese, /你好/);
+  const english = sampleForModel(chinese, "en");
+  assert.match(english, /Hello/);
+  assert.equal(sampleForModel(english, undefined), DEFAULT_TEXT);
+  assert.equal(sampleForModel("我的文章", "en"), "我的文章");
+  assert.equal(sampleForModel("", "zh"), "");
+});
+
 test("first-run preparation keeps polling past 200 checks and recovers after a timeout", async () => {
   const polling = load("startup-polling.ts");
   let calls = 0;
@@ -175,4 +242,26 @@ test("cancelling a health check aborts its network request", async () => {
   controller.abort();
   await assert.rejects(pending, /aborted/);
   assert.equal(api.timers.size, 0);
+});
+
+test("gửi khoảng nghỉ cho cả ba đường tạo giọng", async () => {
+  let body;
+  const api = load("api.ts", {
+    fetch: (_, options) => {
+      body = JSON.parse(options.body);
+      throw new Error("đã bắt yêu cầu");
+    },
+  });
+  for (const fn of [
+    api.generateToHistory,
+    api.synthesizeSpeech,
+    api.synthesizeSpeechWithSubtitles,
+  ]) {
+    for (const ms of [undefined, 0, 800]) {
+      const params = { text: "你好。再见！", sentencePauseMs: ms };
+      await assert.rejects(fn("http://localhost", params), /đã bắt yêu cầu/);
+      assert.equal(body.sentence_pause_ms, ms || undefined);
+      assert.equal(body.text, params.text);
+    }
+  }
 });

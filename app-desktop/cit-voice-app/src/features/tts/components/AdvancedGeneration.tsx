@@ -1,6 +1,7 @@
 import type React from "react";
 import { useId } from "react";
 import { useModelCaps } from "../model-caps";
+import { useUiText } from "../ui-language";
 import { InfoTip } from "./InfoTip";
 
 // Mặc định của tác giả VieNeu cho mô hình v3 (bản Gradio gốc của VieNeu-TTS).
@@ -21,6 +22,8 @@ export const AdvancedGeneration: React.FC<AdvancedGenerationProps> = ({
   onChangeTemperature,
   temperature,
 }) => {
+  const tr = useUiText();
+
   const multilingual = useModelCaps().languages.length > 0;
   // TTS Studio và Hội thoại cùng nằm trong DOM: id cố định sẽ bị trùng.
   const inputId = useId();
@@ -33,22 +36,26 @@ export const AdvancedGeneration: React.FC<AdvancedGenerationProps> = ({
         <div className="info-tip-row flex items-center justify-between gap-2 text-xs">
           <span className="flex items-center gap-1">
             <label className="font-medium text-foreground/80" htmlFor={inputId}>
-              Cảm xúc (Temperature)
+              {tr("Cảm xúc (Temperature)")}
             </label>
-            <InfoTip label="Cảm xúc">
-              <strong>Độ biến tấu ngữ điệu.</strong>
+            <InfoTip label={tr("Cảm xúc")}>
+              <strong>{tr("Độ biến tấu ngữ điệu.")}</strong>
               <span>
-                Tác giả VieNeu khuyên 0,7–0,8; mặc định 0,8 ổn định nhất.
+                {tr(
+                  "Tác giả VieNeu khuyên 0,7–0,8; mặc định 0,8 ổn định nhất."
+                )}
               </span>
               <span>
-                Thấp hơn: đều, ít biểu cảm. Cao hơn: biểu cảm hơn, dễ lỗi.
+                {tr(
+                  "Thấp hơn: đều, ít biểu cảm. Cao hơn: biểu cảm hơn, dễ lỗi."
+                )}
               </span>
-              <span>Mô hình Nano không dùng thông số này.</span>
+              <span>{tr("Mô hình Nano không dùng thông số này.")}</span>
             </InfoTip>
           </span>
           <div className="flex items-center gap-1">
             <span className="font-bold font-mono text-brand-600 dark:text-brand-400">
-              {temperature.toLocaleString("vi-VN", {
+              {temperature.toLocaleString(tr("vi-VN"), {
                 minimumFractionDigits: 1,
               })}
             </span>
@@ -58,7 +65,7 @@ export const AdvancedGeneration: React.FC<AdvancedGenerationProps> = ({
               onClick={() => onChangeTemperature(DEFAULT_TEMPERATURE)}
               type="button"
             >
-              Mặc định
+              {tr("Mặc định")}
             </button>
           </div>
         </div>
@@ -81,7 +88,7 @@ export const AdvancedGeneration: React.FC<AdvancedGenerationProps> = ({
           className="text-[12px] text-muted-foreground leading-relaxed"
           id={`${inputId}-hint`}
         >
-          0,7 - 0,8: Tự nhiên nhất
+          {tr("0,7 - 0,8: Tự nhiên nhất")}
         </p>
       </div>
     </div>

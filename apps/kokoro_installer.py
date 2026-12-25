@@ -64,11 +64,14 @@ PACK_PACKAGES = {
     "zh": ("misaki==0.9.4", "addict==2.4.0", "ordered-set==4.1.0", "jieba==0.42.1",
            "pypinyin==0.55.0", "cn2an==0.5.24", "proces==0.1.7"),
 }
-_PACK_LABEL = {"ja": "tiếng Nhật", "zh": "tiếng Trung"}
+# Tách dấu cài đặt để không buộc người dùng v1.0 tải thêm từ điển của v1.1.
+PACK_PACKAGES["zh11"] = (*PACK_PACKAGES["zh"], "pypinyin-dict==0.9.0")
+_PACK_LABEL = {"ja": "tiếng Nhật", "zh": "tiếng Trung", "zh11": "tiếng Trung (Kokoro v1.1)"}
 # Câu thử viết bằng \u để dòng lệnh trên Windows không phụ thuộc bảng mã.
 _PACK_PROBE = {
     "ja": ("from misaki import ja", "ja.JAG2P()('\\u3053\\u3093\\u306b\\u3061\\u306f')[0]"),
     "zh": ("from misaki import zh", "zh.ZHG2P()('\\u4f60\\u597d')[0]"),
+    "zh11": ("from misaki import zh", "zh.ZHG2P(version='1.1')('\\u4f60\\u597d')[0]"),
 }
 _PYOPENJTALK_STUB = ("import sys, types; "
                      "sys.modules.setdefault('pyopenjtalk', types.ModuleType('pyopenjtalk')); ")
@@ -138,17 +141,18 @@ def ready_languages() -> set[str]:
     """Ngôn ngữ đọc được với bộ tách âm đang có trên máy."""
     if not deps_ready():
         return set()
-    return set(BASE_LANGUAGES) | {c for c in PACK_PACKAGES if pack_ready(c)}
+    return set(BASE_LANGUAGES) | {c for c in ("ja", "zh") if pack_ready(c)}
 
 
-def available() -> bool:
+def available(required_pack: Optional[str] = None) -> bool:
     """Máy này dùng được Kokoro: đã cài xong, hoặc có `uv` để cài lúc tải.
 
     macOS: chưa hỗ trợ (bộ cài Python gốc và espeak-ng chỉ làm cho Windows/Linux), kể
     cả khi máy có sẵn `uv` - nếu không, nút Tải về hiện ra rồi cài hỏng giữa chừng."""
     if sys.platform == "darwin":
         return False
-    return deps_ready() or gpu_installer.find_uv() is not None
+    ready = pack_ready(required_pack) if required_pack else deps_ready()
+    return ready or gpu_installer.find_uv() is not None
 
 
 def activate() -> bool:
@@ -185,7 +189,7 @@ def _verify_pack_in_process(code: str) -> None:
     else:
         from misaki import zh
 
-        ok = zh.ZHG2P(version=None)("你好")[0]
+        ok = zh.ZHG2P(version="1.1" if code == "zh11" else None)("你好")[0]
     if not ok:
         raise RuntimeError(f"Bộ tách âm {_PACK_LABEL[code]} không trả về kết quả.")
 
@@ -206,8 +210,10 @@ def run_selftest() -> Path:
             "kokoro_onnx", "kokoro_onnx.tokenizer", "apps.kokoro_engine"]
     if "ja" in packs:
         mods += ["fugashi", "unidic_lite"]
-    if "zh" in packs:
+    if "zh" in packs or "zh11" in packs:
         mods += ["jieba", "pypinyin", "cn2an", "misaki.zh"]
+    if "zh11" in packs:
+        mods += ["pypinyin_dict.phrase_pinyin_data.large_pinyin"]
     # Kokoro GPU: torch + transformers từ venv GPU, mã mô hình đóng gói trong app.
     from apps import gpu_installer as _gpu
 

@@ -60,6 +60,7 @@ export interface AppSettings {
   modelName?: string;
   playbackSpeed: number;
   sampleRate: number;
+  sentencePauseMs?: number;
   silenceDuration?: number;
 }
 
@@ -116,6 +117,7 @@ export interface LanguagePack {
 export interface DownloadState {
   current_file: string;
   done_bytes: number;
+  error_id?: string;
   message: string;
   model_id: string | null;
   /** Gói ngôn ngữ đang tải ("ja"/"zh"); null = tải cả mô hình. */

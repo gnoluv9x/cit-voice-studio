@@ -1,7 +1,15 @@
 import { Languages } from "lucide-react";
 import type React from "react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { type LanguageOption, setRequestLanguage } from "./api";
+import { useUiText } from "./ui-language";
 
 // Kha nang cua mo hinh dang chay, lay tu /health: doc duoc nhung ngon ngu nao
 // (Supertonic, Kokoro), co nhan ban giong va the cam xuc khong. Moi tab doc chung mot lua chon ngon
@@ -53,20 +61,31 @@ export const ModelCapsProvider: React.FC<{
   supportsCloning: boolean;
   supportsEmotions: boolean;
 }> = ({ children, languages, supportsCloning, supportsEmotions }) => {
-  // Mac dinh tieng Anh: mo hinh nhieu ngon ngu dung cho van ban tieng nuoc ngoai.
-  // "" = tu nhan theo chu.
-  const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
+  const tr = useUiText();
+
+  // Mô hình liệt kê tiếng mặc định trước. Giữ lựa chọn khi chỉ thêm gói giọng.
+  const primary = languages[0]?.code ?? DEFAULT_LANGUAGE;
+  const [selection, setSelection] = useState({ primary, code: primary });
+  const language = selection.primary === primary ? selection.code : primary;
+  const setLanguage = useCallback(
+    (code: string) => setSelection({ primary, code }),
+    [primary]
+  );
 
   useEffect(() => {
     const valid = languages.some((l) => l.code === language);
     setRequestLanguage(valid ? language : null);
-    if (languages.length > 0 && language && !valid) {
-      setLanguage(DEFAULT_LANGUAGE);
+    if (
+      selection.primary !== primary ||
+      (language && !valid && languages.length > 0)
+    ) {
+      setLanguage(primary);
     }
-  }, [language, languages]);
+  }, [language, languages, primary, selection.primary, setLanguage]);
 
-  const languageName =
-    languages.find((l) => l.code === language)?.name ?? "Tự nhận ngôn ngữ";
+  const languageName = tr(
+    languages.find((l) => l.code === language)?.name ?? "Tự nhận ngôn ngữ"
+  );
   const readsVietnamese =
     languages.length === 0 || languages.some((l) => l.code === "vi");
   const value = useMemo(
@@ -84,6 +103,7 @@ export const ModelCapsProvider: React.FC<{
       languageName,
       languages,
       readsVietnamese,
+      setLanguage,
       supportsCloning,
       supportsEmotions,
     ]
@@ -100,6 +120,8 @@ export const LanguageSelect: React.FC<{
   className?: string;
   disabled?: boolean;
 }> = ({ className, disabled }) => {
+  const tr = useUiText();
+
   const { language, languages, setLanguage } = useModelCaps();
   if (languages.length === 0) {
     return null;
@@ -107,11 +129,13 @@ export const LanguageSelect: React.FC<{
   return (
     <label
       className={`flex items-center gap-2 text-xs ${className ?? ""}`}
-      title="Chọn đúng tiếng của đoạn văn để đọc chuẩn giọng bản xứ (không dịch văn bản). Nút nghe thử cũng đọc câu mẫu bằng tiếng này. Tự nhận: có dấu tiếng Việt thì đọc tiếng Việt, chữ Nhật/Hàn thì đọc tiếng Nhật/Hàn, còn lại đọc tiếng Anh."
+      title={tr(
+        "Chọn đúng tiếng của đoạn văn để đọc chuẩn giọng bản xứ (không dịch văn bản). Nút nghe thử cũng đọc câu mẫu bằng tiếng này. Tự nhận: có dấu tiếng Việt thì đọc tiếng Việt, chữ Nhật/Hàn thì đọc tiếng Nhật/Hàn, còn lại đọc tiếng Anh."
+      )}
     >
       <Languages className="h-4 w-4 shrink-0 text-brand-500" />
       <span className="shrink-0 font-semibold text-foreground/90">
-        Ngôn ngữ văn bản
+        {tr("Ngôn ngữ văn bản")}
       </span>
       <select
         className="w-full min-w-0 rounded-lg border border-border/80 bg-background px-2.5 py-1.5 outline-none focus:border-brand-500"
@@ -119,10 +143,10 @@ export const LanguageSelect: React.FC<{
         onChange={(e) => setLanguage(e.target.value)}
         value={language}
       >
-        <option value="">Tự nhận theo văn bản</option>
+        <option value="">{tr("Tự nhận theo văn bản")}</option>
         {languages.map((l) => (
           <option key={l.code} value={l.code}>
-            {l.name}
+            {tr(l.name)}
           </option>
         ))}
       </select>

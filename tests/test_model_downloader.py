@@ -36,6 +36,16 @@ def test_get_state_tra_ve_ban_sao_khong_sua_duoc_state_that():
     assert md.get_state()["state"] == "idle"
 
 
+def test_retry_distinguishes_identical_download_errors():
+    md._set_state(state="error", model_id="turbo", message="Mất kết nối")
+    first = md.get_state().get("error_id")
+    assert first and md.get_state()["error_id"] == first
+    md._set_state(state="downloading")
+    assert not md.get_state().get("error_id")
+    md._set_state(state="error", model_id="turbo", message="Mất kết nối")
+    assert md.get_state()["error_id"] != first
+
+
 def test_progress_tqdm_quy_so_file_xong_ra_byte_va_phan_tram():
     """`total` hf đưa xuống là SỐ FILE, không phải byte (xem docstring _ProgressTqdm)."""
     md._set_state(state="downloading", total_bytes=1000, done_bytes=0)

@@ -35,9 +35,11 @@ def _is_number(lo: float, hi: float):
 
 
 _FIELDS = {
+    "uiLanguage": lambda v: v in ("vi", "en"),
     "theme": lambda v: v in ("light", "dark"),
     "autoPlayOnGenerate": lambda v: isinstance(v, bool),
     "playbackSpeed": _is_number(0.25, 4.0),
+    "sentencePauseMs": lambda v: type(v) is int and 0 <= v <= 3000 and v % 100 == 0,
     "silenceDuration": _is_number(0.0, 10.0),
     # Rỗng = dùng giọng mặc định của mô hình.
     "defaultVoiceId": lambda v: isinstance(v, str) and len(v) <= 200,

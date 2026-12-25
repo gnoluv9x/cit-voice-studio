@@ -15,6 +15,8 @@ import {
   regenerateRemoteKey,
   saveRemoteAccess,
 } from "../api";
+import { useUiText } from "../ui-language";
+import type { UiText } from "../ui-text";
 import { RestartNotice } from "./RestartNotice";
 
 interface RemoteAccessPanelProps {
@@ -26,31 +28,34 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Trang thai hien tai: da luu bat/tat co the khac voi server dang lang nghe (bat can
 // khoi dong lai app; tat thi may khac bi tu choi ngay, khoi dong lai chi de dong cong).
-function statusOf(info: RemoteAccessInfo): {
+function statusOf(
+  tr: UiText,
+  info: RemoteAccessInfo
+): {
   text: string;
   tone: "ok" | "muted";
   /** Co = da luu nhung can khoi dong lai: hien RestartNotice thay cho hop trang thai. */
   restart?: string;
 } {
   if (info.enabled && info.listening_all) {
-    return { text: "Đang mở - máy khác gọi được khi có khoá.", tone: "ok" };
+    return { text: tr("Đang mở - máy khác gọi được khi có khoá."), tone: "ok" };
   }
   if (info.enabled) {
     return {
-      restart: "Đã lưu: bật cho máy khác truy cập.",
+      restart: tr("Đã lưu: bật cho máy khác truy cập."),
       text: "",
       tone: "muted",
     };
   }
   if (info.listening_all) {
     return {
-      restart: "Đã lưu: tắt - máy khác đã bị từ chối ngay.",
+      restart: tr("Đã lưu: tắt - máy khác đã bị từ chối ngay."),
       text: "",
       tone: "muted",
     };
   }
   return {
-    text: "Đang tắt - chỉ phần mềm trên máy này gọi được API.",
+    text: tr("Đang tắt - chỉ phần mềm trên máy này gọi được API."),
     tone: "muted",
   };
 }
@@ -59,6 +64,8 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
   apiUrl,
   isOpen,
 }) => {
+  const tr = useUiText();
+
   const [info, setInfo] = useState<RemoteAccessInfo | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -104,7 +111,9 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
     if (
       // biome-ignore lint/suspicious/noAlert: xac nhan ngan gon truoc thao tac khong hoan tac
       !window.confirm(
-        "Tạo khoá mới? Các máy đang dùng khoá cũ sẽ bị từ chối cho tới khi cập nhật khoá mới."
+        tr(
+          "Tạo khoá mới? Các máy đang dùng khoá cũ sẽ bị từ chối cho tới khi cập nhật khoá mới."
+        )
       )
     ) {
       return;
@@ -112,12 +121,12 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
     run(() => regenerateRemoteKey(apiUrl));
   };
 
-  const status = info ? statusOf(info) : null;
+  const status = info ? statusOf(tr, info) : null;
   const mainIp = info?.primary_address ?? info?.addresses[0] ?? null;
   const otherIps = info?.addresses.filter((ip) => ip !== mainIp) ?? [];
   const firstUrl = mainIp
     ? `http://${mainIp}:${info?.port}`
-    : `http://<IP-máy-này>:${info?.port ?? 8001}`;
+    : tr("http://<IP-máy-này>:{0}", info?.port ?? 8001);
 
   return (
     <div className="settings-card space-y-3">
@@ -126,10 +135,11 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
           <Wifi size={18} />
         </span>
         <span className="settings-toggle-text">
-          <strong>Cho máy khác truy cập API (mạng LAN)</strong>
+          <strong>{tr("Cho máy khác truy cập API (mạng LAN)")}</strong>
           <span>
-            Máy khác chỉ gọi được API tạo giọng và phải kèm khoá. Phần mềm trên
-            máy này không cần khoá.
+            {tr(
+              "Máy khác chỉ gọi được API tạo giọng và phải kèm khoá. Phần mềm trên máy này không cần khoá."
+            )}
           </span>
         </span>
         <input
@@ -148,9 +158,11 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
           <RestartNotice apiUrl={apiUrl} message={status.restart} />
           {info?.enabled && (
             <p className="text-[12px] text-muted-foreground leading-relaxed">
-              Sau khi khởi động lại, lần đầu Windows sẽ hỏi quyền tường lửa:
-              chọn <strong>Cho phép (Allow)</strong> với mạng{" "}
-              <strong>Riêng tư (Private)</strong>.
+              {tr(
+                "Sau khi khởi động lại, lần đầu Windows sẽ hỏi quyền tường lửa: chọn"
+              )}{" "}
+              <strong>{tr("Cho phép (Allow)")}</strong> {tr("với mạng")}{" "}
+              <strong>{tr("Riêng tư (Private)")}</strong>.
             </p>
           )}
         </>
@@ -171,7 +183,8 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
         <div className="space-y-2 text-[12px]">
           <div className="space-y-1">
             <span className="flex items-center gap-1 font-semibold text-foreground">
-              <KeyRound className="h-3.5 w-3.5 text-amber-500" /> Khoá API
+              <KeyRound className="h-3.5 w-3.5 text-amber-500" />{" "}
+              {tr("Khoá API")}
             </span>
             <div className="flex gap-1.5">
               <input
@@ -181,10 +194,10 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
                 value={info.api_key}
               />
               <button
-                aria-label={showKey ? "Ẩn khoá" : "Hiện khoá"}
+                aria-label={showKey ? tr("Ẩn khoá") : tr("Hiện khoá")}
                 className="rounded-lg border border-border px-2 hover:bg-secondary"
                 onClick={() => setShowKey(!showKey)}
-                title={showKey ? "Ẩn khoá" : "Hiện khoá"}
+                title={showKey ? tr("Ẩn khoá") : tr("Hiện khoá")}
                 type="button"
               >
                 {showKey ? (
@@ -199,23 +212,23 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
                 type="button"
               >
                 <Copy className="h-3.5 w-3.5" />
-                {copied === "key" ? "Đã chép" : "Chép"}
+                {copied === "key" ? tr("Đã chép") : tr("Chép")}
               </button>
               <button
                 className="flex items-center gap-1 rounded-lg border border-border px-2 hover:bg-secondary disabled:opacity-50"
                 disabled={busy}
                 onClick={handleRegenerate}
-                title="Tạo khoá mới, khoá cũ hết hiệu lực ngay"
+                title={tr("Tạo khoá mới, khoá cũ hết hiệu lực ngay")}
                 type="button"
               >
-                <RefreshCw className="h-3.5 w-3.5" /> Khoá mới
+                <RefreshCw className="h-3.5 w-3.5" /> {tr("Khoá mới")}
               </button>
             </div>
           </div>
 
           <div className="space-y-1">
             <span className="font-semibold text-foreground">
-              Địa chỉ cho máy khác
+              {tr("Địa chỉ cho máy khác")}
             </span>
             {mainIp ? (
               <p className="font-mono font-semibold text-foreground">
@@ -223,26 +236,29 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
               </p>
             ) : (
               <p className="text-muted-foreground">
-                Không tìm thấy IP mạng LAN - máy này có đang nối mạng không?
+                {tr(
+                  "Không tìm thấy IP mạng LAN - máy này có đang nối mạng không?"
+                )}
               </p>
             )}
             {otherIps.length > 0 && (
               <p className="text-muted-foreground leading-relaxed">
-                IP khác của máy:{" "}
-                <span className="font-mono">{otherIps.join(", ")}</span> -
-                thường là card mạng ảo (VirtualBox, Hyper-V, VPN), máy khác
-                không kết nối tới được. Chỉ thử nếu địa chỉ trên không được.
+                {tr("IP khác của máy:")}{" "}
+                <span className="font-mono">{otherIps.join(", ")}</span>{" "}
+                {tr(
+                  "- thường là card mạng ảo (VirtualBox, Hyper-V, VPN), máy khác không kết nối tới được. Chỉ thử nếu địa chỉ trên không được."
+                )}
               </p>
             )}
           </div>
 
           <div className="space-y-1">
             <span className="font-semibold text-foreground">
-              Thử từ máy khác (cmd hoặc PowerShell)
+              {tr("Thử từ máy khác (cmd hoặc PowerShell)")}
             </span>
             <div className="flex gap-1.5">
               <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg bg-zinc-950 px-2.5 py-1.5 font-mono text-[12px] text-zinc-200">
-                curl.exe -H "X-API-Key: {showKey ? info.api_key : "<khoá>"}"{" "}
+                curl.exe -H "X-API-Key: {showKey ? info.api_key : tr("<khoá>")}"{" "}
                 {firstUrl}/health
               </code>
               <button
@@ -256,21 +272,22 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
                 type="button"
               >
                 <Copy className="h-3.5 w-3.5" />
-                {copied === "curl" ? "Đã chép" : "Chép"}
+                {copied === "curl" ? tr("Đã chép") : tr("Chép")}
               </button>
             </div>
             <p className="text-muted-foreground leading-relaxed">
-              Gửi khoá qua header <code className="font-mono">X-API-Key</code>{" "}
-              (hoặc <code className="font-mono">Authorization: Bearer</code>).
+              {tr("Gửi khoá qua header")}{" "}
+              <code className="font-mono">X-API-Key</code> {tr("(hoặc")}{" "}
+              <code className="font-mono">Authorization: Bearer</code>).
             </p>
           </div>
 
           <p className="flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-2.5 py-2 text-amber-700 leading-relaxed dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              Chỉ bật trong mạng tin cậy và đừng chia sẻ khoá công khai. Khoá đi
-              qua HTTP không mã hoá - muốn đưa ra Internet, hãy dùng đường hầm
-              HTTPS (Cloudflare Tunnel, ngrok) thay vì mở cổng router.
+              {tr(
+                "Chỉ bật trong mạng tin cậy và đừng chia sẻ khoá công khai. Khoá đi qua HTTP không mã hoá - muốn đưa ra Internet, hãy dùng đường hầm HTTPS (Cloudflare Tunnel, ngrok) thay vì mở cổng router."
+              )}
             </span>
           </p>
         </div>
@@ -278,7 +295,7 @@ export const RemoteAccessPanel: React.FC<RemoteAccessPanelProps> = ({
 
       {error && (
         <p className="text-rose-600 dark:text-rose-400" role="alert">
-          {error}
+          {tr(error)}
         </p>
       )}
     </div>

@@ -93,7 +93,7 @@ DOCS_DESCRIPTION = """
 
 CIT Voice Studio tạo giọng nói trên máy người dùng. API công khai gồm:
 - **Tạo audio WAV/MP3**, luồng WAV PCM16 và audio kèm phụ đề SRT.
-- **Mô hình đang chạy**: VieNeu v3 Turbo (48 kHz), v3 Nano (24 kHz), Supertonic 3 (44,1 kHz, 31 ngôn ngữ) hoặc Kokoro (24 kHz, 8 ngôn ngữ, không có tiếng Việt). Kiểm tra `/health`, lấy giọng từ `/voices`; không gắn cứng giọng hay tần số.
+- **Mô hình đang chạy**: VieNeu v3 Turbo (48 kHz), v3 Nano (24 kHz), Supertonic 3 (44,1 kHz, 31 ngôn ngữ) hoặc Kokoro (24 kHz, v1.0 có 8 ngôn ngữ, v1.1-zh có tiếng Trung và Anh). Kiểm tra `/health`, lấy giọng từ `/voices`; không gắn cứng giọng hay tần số.
 - **Dùng giọng nhân bản đã lưu** qua `voice_id`. Tạo giọng ở tab **Nhân bản giọng** bằng micro hoặc file âm thanh kèm cam kết quyền sử dụng; giọng và cam kết chỉ lưu trên máy. Không có API nhân bản công khai từ file (`/api/tts/clone` đã bỏ). Supertonic 3 và Kokoro chỉ có giọng sẵn.
 - **Cảm xúc**: VieNeu v3 Turbo dùng `[cười]`, `[hắng giọng]`, `[thở dài]`; Supertonic dùng `<laugh>`, `<breath>`, `<sigh>`; Kokoro không có thẻ cảm xúc. Thẻ nghỉ `[nghỉ 2s]` dùng với mọi mô hình.
 - **Hội thoại & Podcast**: Ghép nối tự động các lượt thoại giữa nhiều nhân vật.
@@ -120,7 +120,7 @@ app.include_router(server_settings_router, include_in_schema=False)
 from apps import pronunciation_settings
 app.include_router(pronunciation_settings.router, include_in_schema=False)
 from vieneu_utils.pause_tags import split_pauses
-from vieneu_utils.subtitles import build_units, display_text, to_srt, unit_cues
+from vieneu_utils.subtitles import Cue, build_units, display_text, to_srt, unit_cues
 from vieneu_utils import dubbing
 from vieneu_utils.srt import SrtError, parse_srt
 from vieneu_utils.time_stretch import time_stretch
@@ -272,17 +272,19 @@ def _supertonic_dir() -> Path:
             "Chưa tải mô hình Supertonic 3. Mở mục Mô hình và bấm Tải về (~400 MB).") from e
 
 
-def _load_kokoro(gpu: bool = False):
+def _load_kokoro(model_id: str):
     """Mô hình đa ngôn ngữ Kokoro. Bộ tách âm (có phần GPL) không nằm trong bản
     cài - phải được `kokoro_installer` cài vào máy người dùng từ trước (lúc bấm Tải về).
 
-    `gpu`: trọng số PyTorch của hexgrad trên CUDA (apps/_kokoro_torch). Onnxruntime
+    Bản GPU dùng trọng số PyTorch của hexgrad trên CUDA (apps/_kokoro_torch). Onnxruntime
     đóng gói chỉ có CPU và bản GPU trùng tên module, nên GPU phải đi đường torch."""
     from apps import kokoro_installer
     from apps.kokoro_engine import KokoroTTS
     from huggingface_hub import hf_hub_download
 
-    if not kokoro_installer.activate():
+    gpu = model_id == model_catalog.KOKORO_GPU_ID
+    zh11 = model_id == model_catalog.KOKORO_ZH_ID
+    if not kokoro_installer.activate() or (zh11 and not kokoro_installer.pack_ready("zh11")):
         raise RuntimeError(
             "Chưa cài bộ tách âm cho Kokoro. Mở Cài đặt và bấm Tải về ở mô hình Kokoro "
             "để ứng dụng tự cài."
@@ -295,22 +297,29 @@ def _load_kokoro(gpu: bool = False):
             "Không tìm thấy GPU NVIDIA dùng được, hoặc PyTorch/CUDA chưa nạp xong. "
             "Hãy bấm lại nút Tải về ở mô hình Kokoro GPU để ứng dụng tự cài."
         )
+    repo = model_catalog.KOKORO_ZH_REPO if zh11 else model_catalog.KOKORO_REPO
+    revision = model_catalog.KOKORO_ZH_REVISION if zh11 else model_catalog.KOKORO_REVISION
+
+    def local_file(filename):
+        return hf_hub_download(repo, filename, revision=revision, local_files_only=True)
+
     try:
         if gpu:
             model_path = hf_hub_download(model_catalog.KOKORO_TORCH_REPO, "kokoro-v1_0.pth", revision=model_catalog.KOKORO_TORCH_REVISION, local_files_only=True)
             config = hf_hub_download(model_catalog.KOKORO_TORCH_REPO, "config.json", revision=model_catalog.KOKORO_TORCH_REVISION, local_files_only=True)
         else:
-            model_path = hf_hub_download(model_catalog.KOKORO_REPO, "onnx/model.onnx", revision=model_catalog.KOKORO_REVISION, local_files_only=True)
+            model_path = local_file("onnx/model.onnx")
             config = None
-        heart = hf_hub_download(model_catalog.KOKORO_REPO, "voices/af_heart.bin", revision=model_catalog.KOKORO_REVISION, local_files_only=True)
+        voice = local_file("voices/zf_001.bin" if zh11 else "voices/af_heart.bin")
+        tokenizer = local_file("tokenizer.json") if zh11 else None
     except Exception as e:
         raise RuntimeError(
             "Chưa tải mô hình Kokoro. Mở Cài đặt và bấm Tải về ở mô hình Kokoro."
         ) from e
     cache = Path(os.getenv("LOCALAPPDATA") or Path.home()) / "CitVoiceStudio" / "kokoro"
-    return KokoroTTS(model_path, Path(heart).parent, cache_dir=cache,
-                     languages=kokoro_installer.ready_languages(),
-                     torch_config=config, device=device)
+    return KokoroTTS(model_path, Path(voice).parent, cache_dir=cache / "zh11" if zh11 else cache,
+                     languages={"zh", "en"} if zh11 else kokoro_installer.ready_languages(),
+                     torch_config=config, device=device, zh_tokenizer=tokenizer)
 
 
 def load_model_instance(model_name: str = "VieNeu-TTS-v3-Turbo (int8)", device: str = "auto"):
@@ -330,7 +339,7 @@ def load_model_instance(model_name: str = "VieNeu-TTS-v3-Turbo (int8)", device: 
         elif model_catalog.is_kokoro(model_name):
             # Trước nhánh "gpu" bên dưới: id Kokoro GPU cũng chứa chữ "GPU".
             gpu = model_name == model_catalog.KOKORO_GPU_ID
-            vieneu = _load_kokoro(gpu=gpu)
+            vieneu = _load_kokoro(model_name)
             # Như Supertonic: liệt kê ngôn ngữ (chỉ những thứ tiếng đã cài bộ tách âm),
             # nên `language` của API và ô chọn ngôn ngữ trên giao diện dùng chung.
             # Không có "vi": API từ chối văn bản tiếng Việt (_require_language).
@@ -763,11 +772,18 @@ def _silence(sr: int, seconds: float) -> np.ndarray:
 
 
 def _synthesize_to_file(text: str, sr: int, infer_one, path, speed: float = 1.0,
-                        use_dict: bool = True) -> int:
+                        use_dict: bool = True, *, sentence_pause_ms: int = 0) -> int:
     """Như ``_synthesize`` nhưng ghi dần ra file WAV 16-bit, trả số mẫu đã ghi.
 
-    Văn bản ngắn cho ra đúng từng byte như ``_wav_bytes(_synthesize(...))``.
+    Ở nhịp tự động, văn bản ngắn cho ra đúng từng byte như ``_wav_bytes(_synthesize(...))``.
     """
+    if sentence_pause_ms:
+        samples, _ = _write_units_to_file(
+            text, sr, infer_one, path, speed, use_dict,
+            sentence_pause_ms=sentence_pause_ms, collect_cues=False,
+        )
+        return samples
+
     written = 0
     with _open_output(str(path), sr) as out:
         for seg, pause in _text_segments(text, use_dict):
@@ -793,16 +809,25 @@ def _synthesize_to_file(text: str, sr: int, infer_one, path, speed: float = 1.0,
 
 
 def _synthesize_with_cues_to_file(text: str, sr: int, infer_one, path, speed: float = 1.0,
-                                  use_dict: bool = True):
+                                  use_dict: bool = True, *, sentence_pause_ms: int = 0):
     """Như ``_synthesize_with_cues`` nhưng ghi dần ra file WAV. Trả ``(số mẫu, cues)``."""
+    return _write_units_to_file(
+        text, sr, infer_one, path, speed, use_dict,
+        sentence_pause_ms=sentence_pause_ms, collect_cues=True,
+    )
+
+
+def _write_units_to_file(text: str, sr: int, infer_one, path, speed: float, use_dict: bool,
+                         *, sentence_pause_ms: int, collect_cues: bool) -> tuple[int, list[Cue]]:
+    """Ghi từng câu theo cùng một nhịp, dù có xuất phụ đề hay không."""
     _require_language(text)
-    units = build_units(text)
+    units = build_units(text, sentence_pause_ms=sentence_pause_ms)
     if not any(display_text(u.text) for u in units):
         raise HTTPException(status_code=400, detail="Văn bản không có chữ để đọc")
     cues, cursor = [], 0
     with _open_output(str(path), sr) as out:
         for wav, cue_text in _unit_audio(units, sr, infer_one, speed, use_dict):
-            if cue_text is not None:
+            if collect_cues and cue_text is not None:
                 cues.extend(unit_cues(cue_text, cursor / sr, (cursor + len(wav)) / sr))
             out.write(wav)
             cursor += len(wav)
@@ -1130,6 +1155,10 @@ class TtsGenerateReq(BaseModel):
     speed: float = Field(default=1.0, description="Hệ số tốc độ, phải lớn hơn 0; khuyến nghị 0.75–1.5. Không kéo giãn thẻ nghỉ.")
     temperature: float = Field(default=0.8, description="Độ ngẫu nhiên của VieNeu v3 Turbo; giao diện cho chọn 0.1–1.5. Nano, Supertonic và Kokoro bỏ qua.")
     silence_duration: float = Field(default=0.2, description="Tham số tương thích cũ, không có tác dụng ở generate và generate-with-subtitles. Dùng thẻ [nghỉ 2s].")
+    sentence_pause_ms: int = Field(
+        default=0, strict=True, ge=0, le=3000, multiple_of=100,
+        description="Nghỉ tối thiểu giữa các câu, tính bằng mili giây. 0 dùng nhịp tự động. Thẻ nghỉ được ưu tiên.",
+    )
     format: str = Field(default="wav", description="wav hoặc mp3. generate có thể trả WAV nếu máy không mã hoá được MP3; kiểm tra Content-Type. Với phụ đề, đọc format trong JSON.")
     # False khi text đã được thay sẵn (nút "Nghe thử" của từ điển phát âm) - thay
     # hai lần sẽ đọc sai, vd. mục "ai" không phân biệt hoa/thường nuốt "ây ai".
@@ -1267,6 +1296,7 @@ async def generate_tts(req: TtsGenerateReq):
             wav_path,
             speed=req.speed,
             use_dict=req.use_pronunciation_dict,
+            sentence_pause_ms=req.sentence_pause_ms,
         )
     except HTTPException:
         _remove_quietly(wav_path)
@@ -1334,10 +1364,12 @@ def _generate_to_history(req: TtsToHistoryReq, cancelled: Optional[threading.Eve
     try:
         if req.subtitles:
             samples, cues = _synthesize_with_cues_to_file(
-                text, sr, infer_one, wav_path, speed=req.speed, use_dict=req.use_pronunciation_dict)
+                text, sr, infer_one, wav_path, speed=req.speed, use_dict=req.use_pronunciation_dict,
+                sentence_pause_ms=req.sentence_pause_ms)
         else:
             samples, cues = _synthesize_to_file(
-                text, sr, infer_one, wav_path, speed=req.speed, use_dict=req.use_pronunciation_dict), None
+                text, sr, infer_one, wav_path, speed=req.speed, use_dict=req.use_pronunciation_dict,
+                sentence_pause_ms=req.sentence_pause_ms), None
         if samples == 0:
             raise HTTPException(status_code=500, detail="Không tạo được dữ liệu âm thanh")
         duration_sec = samples / sr
@@ -1508,6 +1540,7 @@ async def generate_tts_with_subtitles(req: TtsGenerateReq):
             wav_path,
             speed=req.speed,
             use_dict=req.use_pronunciation_dict,
+            sentence_pause_ms=req.sentence_pause_ms,
         )
         if samples == 0:
             raise HTTPException(status_code=500, detail="Không tạo được dữ liệu âm thanh")
@@ -2019,7 +2052,8 @@ def _mo_ta_model(spec, *, has_torch: bool, has_cuda: bool) -> Dict[str, Any]:
     from apps import kokoro_installer
 
     can_autoinstall = model_catalog.frozen_gpu_autoinstall_possible()
-    can_kokoro = kokoro_installer.available()
+    zh11 = spec.id == model_catalog.KOKORO_ZH_ID
+    can_kokoro = kokoro_installer.available("zh11" if zh11 else None)
     ok, ly_do = model_catalog.compatible(
         spec, has_torch=has_torch, has_cuda=has_cuda, can_autoinstall_torch=can_autoinstall,
         has_kokoro_deps=can_kokoro,
@@ -2038,13 +2072,15 @@ def _mo_ta_model(spec, *, has_torch: bool, has_cuda: bool) -> Dict[str, Any]:
         "compatible": ok,
         "downloaded": da_tai,
         "needs_gpu_setup": "torch" in spec.requires and can_autoinstall and not cuda_is_available(),
-        "needs_addon_setup": "kokoro_deps" in spec.requires and can_kokoro and not kokoro_installer.deps_ready(),
+        "needs_addon_setup": "kokoro_deps" in spec.requires and can_kokoro and not (
+            kokoro_installer.pack_ready("zh11") if zh11 else kokoro_installer.deps_ready()
+        ),
         # Gói ngôn ngữ tải thêm (Kokoro: tiếng Nhật, tiếng Trung).
         "packs": [
             {"code": p.code, "name": p.name, "approx_bytes": p.approx_bytes,
              "installed": kokoro_installer.pack_ready(p.code) and model_catalog.kokoro_pack_downloaded(p)}
             for p in model_catalog.KOKORO_PACKS
-        ] if model_catalog.is_kokoro(spec.id) else [],
+        ] if spec.id in model_catalog.KOKORO_V1_IDS else [],
         "approx_bytes": spec.approx_bytes,
         "unavailable_reason": ly_do,
         "note": spec.note,
@@ -2103,7 +2139,7 @@ class DownloadReq(BaseModel):
 def _reload_kokoro_if_current(_model_id: str) -> None:
     """Cài xong gói ngôn ngữ: nạp lại Kokoro nếu đang dùng, để giọng và ngôn ngữ mới
     hiện ra. Đang dùng mô hình khác thì để yên - không tự đổi mô hình của người dùng."""
-    if model_catalog.is_kokoro(current_model_info.get("name")):
+    if current_model_info.get("name") in model_catalog.KOKORO_V1_IDS:
         load_model_instance(current_model_info["name"])
 
 

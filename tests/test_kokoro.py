@@ -17,6 +17,7 @@ import pytest
 from apps import model_catalog as mc
 
 KOKORO_ID = mc.KOKORO_ID
+ZH_ID = "Kokoro-82M-v1.1-zh (fp32)"
 # current_model_info của Kokoro như load_model_instance ghi: danh sách ngôn ngữ
 # kiểu Supertonic nhưng KHÔNG có "vi".
 KOKORO_INFO = {
@@ -228,6 +229,17 @@ def test_goi_ngon_ngu_mat_hieu_luc_khi_bo_co_ban_cai_lai(ki, monkeypatch, tmp_pa
     assert ki.ready_languages() == set()
 
 
+def test_zh11_requires_its_dictionary_even_after_legacy_pack(ki, monkeypatch, tmp_path):
+    commands = []
+    _gia_cai(ki, monkeypatch, tmp_path, commands)
+    ki.install_pack("zh")
+    assert not ki.pack_ready("zh11")
+    ki.install_pack("zh11")
+    assert any(arg.startswith("pypinyin-dict==") for cmd in commands for arg in cmd)
+    assert ki.pack_ready("zh11") and ki.pack_ready("zh")
+    assert "zh11" not in ki.ready_languages()
+
+
 def test_cai_that_bai_thi_khong_ghi_marker(ki, monkeypatch, tmp_path):
     from apps import gpu_installer
 
@@ -287,6 +299,7 @@ class _KokoroGia:
     @classmethod
     def from_session(cls, session, voices_path, *a, **k):
         inst = cls()
+        inst.vocab = (k.get("vocab_config") or {}).get("vocab")
         inst.voices_path = voices_path
         return inst
 
@@ -527,6 +540,103 @@ def ws():
     import apps.web_stream as _ws
 
     return _ws
+
+
+def test_zh11_base_only_without_installer_is_not_ready(ws, monkeypatch):
+    from apps import kokoro_installer as ki
+
+    monkeypatch.setattr(ki.gpu_installer, "find_uv", lambda: None)
+    monkeypatch.setattr(ki, "deps_ready", lambda: True)
+    monkeypatch.setattr(ki, "pack_ready", lambda code: code == "zh")
+    monkeypatch.setattr(mc, "is_downloaded", lambda s: True)
+    settings = ws._mo_ta_model(mc.get(ZH_ID), has_torch=False, has_cuda=False)
+    assert not settings["compatible"]
+
+
+def test_zh11_interrupted_download_requires_all_voices(monkeypatch, tmp_path):
+    import huggingface_hub
+
+    voices = tmp_path / "voices"
+    voices.mkdir()
+    for n in range(1, 101):
+        prefix = "zf" if n < 50 else "zm"
+        (voices / f"{prefix}_{n:03d}.bin").touch()
+    for name in ("af_maple", "af_sol", "bf_vale"):
+        (voices / f"{name}.bin").touch()
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", lambda repo, path, **kw: str(tmp_path / path))
+    assert mc.is_downloaded(mc.get(ZH_ID))
+    (voices / "zf_003.bin").unlink()
+    assert not mc.is_downloaded(mc.get(ZH_ID))
+
+
+def test_zh11_settings_and_download(ws, monkeypatch):
+    from apps import kokoro_installer as ki, model_downloader as md
+
+    spec = mc.get(ZH_ID)
+    assert spec is not None and mc.is_kokoro(spec.id)
+    monkeypatch.setattr(mc, "is_downloaded", lambda s: True)
+    monkeypatch.setattr(ki, "available", lambda required_pack=None: True)
+    monkeypatch.setattr(ki, "deps_ready", lambda: True)
+    installed = {"zh"}
+    monkeypatch.setattr(ki, "pack_ready", installed.__contains__)
+    settings = ws._mo_ta_model(spec, has_torch=False, has_cuda=False)
+    assert settings["compatible"] and settings["needs_addon_setup"]
+    assert not settings["packs"] and not settings["supports_cloning"]
+    assert not md.start(ZH_ID, pack="ja")[0]
+    monkeypatch.setattr(md, "_model_info", lambda *a: types.SimpleNamespace(siblings=[], sha="main"))
+    monkeypatch.setattr(md, "_du_cho_trong_o", lambda n: (True, ""))
+    downloads = []
+    monkeypatch.setattr(md, "_snapshot_download", lambda **kw: downloads.append(kw))
+    monkeypatch.setattr(ki, "install_pack", lambda code, **kw: installed.add(code))
+    monkeypatch.setattr(ki, "install_deps", lambda **kw: None)
+    applied = []
+    md._chay(spec, True, lambda name: applied.append((name, "zh11" in installed)))
+    assert applied == [(ZH_ID, True)]
+    assert not ws._mo_ta_model(spec, has_torch=False, has_cuda=False)["needs_addon_setup"]
+    (source,) = downloads
+    assert source["repo_id"] == "onnx-community/Kokoro-82M-v1.1-zh-ONNX"
+    patterns = source["allow_patterns"]
+    assert all(md._khop(f, patterns) for f in (
+        "onnx/model.onnx", "tokenizer.json", "voices/zf_001.bin", "voices/zm_100.bin", "voices/af_sol.bin"))
+    assert not md._khop("onnx/model_int8.onnx", patterns)
+
+
+def test_zh11_load_offline_uses_chinese_voices_and_vocabulary(ws, engine, tmp_path, monkeypatch):
+    from apps import kokoro_installer as ki
+    import huggingface_hub
+
+    assert mc.get(ZH_ID) is not None
+    root = tmp_path / "zh11"
+    (root / "voices").mkdir(parents=True)
+    for voice in ("af_sol", "zf_001", "zm_100"):
+        np.zeros((510, 1, 256), np.float32).tofile(root / "voices" / f"{voice}.bin")
+    (root / "tokenizer.json").write_text('{"model":{"vocab":{"3":169,"ㄋ":115}}}', encoding="utf-8")
+    (root / "onnx").mkdir()
+    (root / "onnx/model.onnx").touch()
+
+    def local(repo, filename, *, revision, local_files_only):
+        assert local_files_only and revision == mc.get(ZH_ID).sources[0].revision
+        assert repo == "onnx-community/Kokoro-82M-v1.1-zh-ONNX" and (root / filename).exists()
+        return str(root / filename)
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", local)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(ki, "activate", lambda: True)
+    monkeypatch.setattr(ki, "pack_ready", lambda code: code == "zh11")
+    monkeypatch.setattr(ws, "vieneu", None)
+    monkeypatch.setattr(ws, "current_model_info", {})
+    monkeypatch.setattr(sys.modules["misaki.zh"], "ZHG2P",
+                        lambda version=None: lambda t: ("ㄋ3" if version == "1.1" else "legacy", None))
+    ws.load_model_instance(ZH_ID)
+    info = ws.current_model_info
+    assert (info["name"], info["backend"], info["device"], info["precision"]) == (ZH_ID, "onnx", "cpu", "fp32")
+    assert [item["code"] for item in info["languages"]] == ["zh", "en"]
+    assert ws.vieneu.voice_language() == "zh"
+    assert ws.vieneu.kokoro.vocab["3"] == 169
+    ws.vieneu.infer("你好", voice="zm_100")
+    assert ws.vieneu.kokoro.calls[-1][:2] == ("ㄋ3", "zm_100")
+    engine.infer("你好", voice="zf_xiaoxiao")
+    assert engine.kokoro.calls[-1][0] == "legacy"
 
 
 def test_mo_ta_model_kokoro_bao_can_cai_thu_vien(ws):
@@ -947,20 +1057,20 @@ def test_nap_kokoro_gpu_khi_khong_co_cuda_bao_loi_tieng_viet(ws, monkeypatch):
     monkeypatch.setattr(kokoro_installer, "activate", lambda: True)
     monkeypatch.setattr(ws, "cuda_is_available", lambda: False)
     with pytest.raises(RuntimeError, match="GPU NVIDIA"):
-        ws._load_kokoro(gpu=True)
+        ws._load_kokoro(mc.KOKORO_GPU_ID)
 
 
 def test_nap_kokoro_gpu_ghi_dung_thong_tin_mo_hinh(ws, monkeypatch):
     goi = []
-    monkeypatch.setattr(ws, "_load_kokoro", lambda gpu=False: (
-        goi.append(gpu), types.SimpleNamespace(backend="pytorch", device="cuda", sample_rate=24_000,
+    monkeypatch.setattr(ws, "_load_kokoro", lambda model_id: (
+        goi.append(model_id), types.SimpleNamespace(backend="pytorch", device="cuda", sample_rate=24_000,
                                                languages={"en": "Tiếng Anh"}))[1])
     monkeypatch.setattr(ws, "gpu_name", lambda: "RTX Giả")
     monkeypatch.setattr(ws, "current_model_info", {})
     monkeypatch.setattr(ws, "vieneu", None)
     ws.load_model_instance(mc.KOKORO_GPU_ID)
     info = ws.current_model_info
-    assert goi == [True]   # không lọt vào nhánh v3 Turbo GPU dù tên có chữ "GPU"
+    assert goi == [mc.KOKORO_GPU_ID]   # không lọt vào nhánh v3 Turbo GPU dù tên có chữ "GPU"
     assert (info["name"], info["backend"], info["device"]) == (mc.KOKORO_GPU_ID, "pytorch", "cuda")
     assert info["gpu_name"] == "RTX Giả" and info["supports_emotions"] is False
     assert info["supports_seed"] is False

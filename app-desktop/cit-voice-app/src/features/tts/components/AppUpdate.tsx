@@ -12,6 +12,7 @@ import {
   startUpdateDownload,
   type UpdateDownloadState,
 } from "../api";
+import { useUiText } from "../ui-language";
 
 // Kiem tra ban moi. Ban Windows cai bang bo cai: bam mot nut la tai + cai de ngay
 // trong app (apps/app_updater.py kiem tra sha256 truoc khi chay bo cai). Ban khac
@@ -28,6 +29,8 @@ export const UpdateBanner: React.FC<{
   /** Mở hộp thoại cập nhật (để tải + cài ngay trong app). */
   onOpen?: () => void;
 }> = ({ info, onDismiss, onOpen }) => {
+  const tr = useUiText();
+
   if (!info?.newer) {
     return null;
   }
@@ -36,8 +39,11 @@ export const UpdateBanner: React.FC<{
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <Download className="h-4 w-4 shrink-0" />
         <span>
-          Đã có <strong>bản {info.latest}</strong> (bạn đang dùng bản{" "}
-          {info.current}).
+          {tr("Đã có")}{" "}
+          <strong>
+            {tr("bản")} {info.latest}
+          </strong>{" "}
+          {tr("(bạn đang dùng bản")} {info.current}).
         </span>
         {info.installable && onOpen ? (
           <button
@@ -45,7 +51,7 @@ export const UpdateBanner: React.FC<{
             onClick={onOpen}
             type="button"
           >
-            Cập nhật ngay
+            {tr("Cập nhật ngay")}
           </button>
         ) : (
           <a
@@ -54,14 +60,14 @@ export const UpdateBanner: React.FC<{
             rel="noreferrer"
             target="_blank"
           >
-            Xem thay đổi &amp; tải về
+            {tr("Xem thay đổi & tải về")}
           </a>
         )}
       </div>
       <button
         className="shrink-0 rounded-lg p-1 transition-colors hover:bg-brand-500/20"
         onClick={onDismiss}
-        title="Để sau"
+        title={tr("Để sau")}
         type="button"
       >
         <X className="h-3.5 w-3.5" />
@@ -125,6 +131,8 @@ export const UpdateDialog: React.FC<{
   info: AppUpdateInfo;
   onClose: () => void;
 }> = ({ apiUrl, info, onClose }) => {
+  const tr = useUiText();
+
   const titleId = useId();
   const primaryRef = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const installable = Boolean(info.installable);
@@ -166,7 +174,7 @@ export const UpdateDialog: React.FC<{
         target="_blank"
       >
         <Download className="h-3.5 w-3.5" />
-        Tải bản mới
+        {tr("Tải bản mới")}
       </a>
     );
   } else if (phase === "downloading") {
@@ -177,7 +185,7 @@ export const UpdateDialog: React.FC<{
         ref={primaryRef}
         type="button"
       >
-        Huỷ tải
+        {tr("Huỷ tải")}
       </button>
     );
   } else if (phase === "ready" || phase === "installing") {
@@ -192,7 +200,7 @@ export const UpdateDialog: React.FC<{
         <RefreshCw
           className={`h-3.5 w-3.5 ${phase === "installing" ? "animate-spin" : ""}`}
         />
-        {phase === "installing" ? "Đang cài đặt…" : "Cài đặt & mở lại"}
+        {phase === "installing" ? tr("Đang cài đặt…") : tr("Cài đặt & mở lại")}
       </button>
     );
   } else {
@@ -204,7 +212,7 @@ export const UpdateDialog: React.FC<{
         type="button"
       >
         <Download className="h-3.5 w-3.5" />
-        {phase === "error" ? "Thử tải lại" : "Tải về & cài đặt"}
+        {phase === "error" ? tr("Thử tải lại") : tr("Tải về & cài đặt")}
       </button>
     );
   }
@@ -226,14 +234,14 @@ export const UpdateDialog: React.FC<{
               <h2 className="font-bold text-base text-foreground" id={titleId}>
                 CIT Voice Studio
               </h2>
-              <span className="update-dialog-badge">Cập nhật</span>
+              <span className="update-dialog-badge">{tr("Cập nhật")}</span>
             </div>
             <p className="mt-0.5 font-mono text-muted-foreground text-xs">
               {info.current} → {info.latest}
             </p>
           </div>
           <button
-            aria-label="Đóng"
+            aria-label={tr("Đóng")}
             className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
             disabled={phase === "installing"}
             onClick={onClose}
@@ -244,9 +252,10 @@ export const UpdateDialog: React.FC<{
         </div>
 
         <p className="mt-4 text-foreground/80 text-sm">
-          Đã có bản <strong>{info.latest}</strong> với tính năng mới và sửa lỗi.
-          Cài đè lên bản cũ, giọng đã nhân bản, các bản đã tạo và cài đặt được
-          giữ nguyên.
+          {tr("Đã có bản")} <strong>{info.latest}</strong>{" "}
+          {tr(
+            "với tính năng mới và sửa lỗi. Cài đè lên bản cũ, giọng đã nhân bản, các bản đã tạo và cài đặt được giữ nguyên."
+          )}
         </p>
         {info.highlights && info.highlights.length > 0 && (
           <ul className="update-dialog-list">
@@ -259,7 +268,7 @@ export const UpdateDialog: React.FC<{
         {installable && phase === "downloading" && (
           <div aria-live="polite" className="mt-4 space-y-1.5">
             <div
-              aria-label="Tiến độ tải bản mới"
+              aria-label={tr("Tiến độ tải bản mới")}
               aria-valuemax={100}
               aria-valuemin={0}
               aria-valuenow={percent}
@@ -272,32 +281,35 @@ export const UpdateDialog: React.FC<{
               />
             </div>
             <p className="font-mono text-muted-foreground text-xs">
-              Đang tải {mb(done)} / {mb(total)} ({percent}%). Đóng hộp thoại vẫn
-              tải tiếp.
+              {tr("Đang tải")} {mb(done)} / {mb(total)} ({percent}
+              {tr("%). Đóng hộp thoại vẫn tải tiếp.")}
             </p>
           </div>
         )}
         {installable && phase === "ready" && (
           <p className="mt-4 text-foreground/80 text-xs" role="status">
-            Đã tải xong và kiểm tra file. Bấm cài đặt: ứng dụng sẽ đóng, cài
-            xong tự mở lại (khoảng 1–2 phút).
+            {tr(
+              "Đã tải xong và kiểm tra file. Bấm cài đặt: ứng dụng sẽ đóng, cài xong tự mở lại (khoảng 1–2 phút)."
+            )}
           </p>
         )}
         {installable && phase === "installing" && (
           <p className="mt-4 text-foreground/80 text-xs" role="status">
-            Đang cài bản mới. Ứng dụng sẽ đóng và tự mở lại khi cài xong.
+            {tr(
+              "Đang cài bản mới. Ứng dụng sẽ đóng và tự mở lại khi cài xong."
+            )}
           </p>
         )}
         {installable && self.error && (
           <p className="mt-4 text-rose-600 text-xs" role="alert">
-            {self.error}{" "}
+            {tr(self.error)}{" "}
             <a
               className="underline underline-offset-2"
               href={info.url}
               rel="noreferrer"
               target="_blank"
             >
-              Tải thủ công
+              {tr("Tải thủ công")}
             </a>
           </p>
         )}
@@ -309,7 +321,7 @@ export const UpdateDialog: React.FC<{
             rel="noreferrer"
             target="_blank"
           >
-            Có gì mới
+            {tr("Có gì mới")}
           </a>
           <div className="flex gap-2">
             {!busy && phase !== "ready" && (
@@ -318,7 +330,7 @@ export const UpdateDialog: React.FC<{
                 onClick={handleLater}
                 type="button"
               >
-                Để sau
+                {tr("Để sau")}
               </button>
             )}
             {primary}
@@ -336,6 +348,8 @@ export const UpdateCheckButton: React.FC<{
   onChecked: (info: AppUpdateInfo) => void;
   variant?: "default" | "sidebar";
 }> = ({ apiUrl, info, onChecked, variant = "default" }) => {
+  const tr = useUiText();
+
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
@@ -372,11 +386,11 @@ export const UpdateCheckButton: React.FC<{
         type="button"
       >
         <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-        {busy ? "Đang kiểm tra..." : "Kiểm tra cập nhật"}
+        {busy ? tr("Đang kiểm tra...") : tr("Kiểm tra cập nhật")}
       </button>
       {error && (
         <span className="text-rose-600 dark:text-rose-400" role="alert">
-          {error}
+          {tr(error)}
         </span>
       )}
       {info?.newer && (
@@ -386,7 +400,7 @@ export const UpdateCheckButton: React.FC<{
           rel="noreferrer"
           target="_blank"
         >
-          Tải bản {info.latest}
+          {tr("Tải bản")} {info.latest}
         </a>
       )}
       {!(error || info?.error) &&
@@ -394,7 +408,7 @@ export const UpdateCheckButton: React.FC<{
         !info?.newer && (
           <span className="inline-flex items-center gap-1 text-brand-600 dark:text-brand-400">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            Bạn đang dùng bản mới nhất.
+            {tr("Bạn đang dùng bản mới nhất.")}
           </span>
         )}
     </div>
@@ -406,33 +420,39 @@ export const SidebarFooter: React.FC<{
   apiUrl: string;
   info: AppUpdateInfo | null;
   onChecked: (info: AppUpdateInfo) => void;
-}> = ({ apiUrl, info, onChecked }) => (
-  <footer className="studio-sidebar-footer">
-    <div className="studio-sidebar-credit">
-      <span>
-        by{" "}
-        <a
-          className="rounded-sm font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-current focus-visible:outline-offset-2"
-          href="https://me.cuongit.net"
-          rel="noopener noreferrer"
-          target="_blank"
-          title="Trang cá nhân Cường IT (mở tab mới)"
+}> = ({ apiUrl, info, onChecked }) => {
+  const tr = useUiText();
+  return (
+    <footer className="studio-sidebar-footer">
+      <div className="studio-sidebar-credit">
+        <span>
+          by{" "}
+          <a
+            className="rounded-sm font-bold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-current focus-visible:outline-offset-2"
+            href="https://me.cuongit.net"
+            rel="noopener noreferrer"
+            target="_blank"
+            title={tr("Trang cá nhân Cường IT (mở tab mới)")}
+          >
+            Cường IT
+          </a>
+        </span>
+        <span
+          className="studio-sidebar-version"
+          title={tr("Phiên bản hiện tại")}
         >
-          Cường IT
-        </a>
-      </span>
-      <span className="studio-sidebar-version" title="Phiên bản hiện tại">
-        {info ? `v${info.current}` : "Đang kết nối…"}
-      </span>
-    </div>
-    <UpdateCheckButton
-      apiUrl={apiUrl}
-      info={info}
-      onChecked={onChecked}
-      variant="sidebar"
-    />
-  </footer>
-);
+          {info ? `v${info.current}` : tr("Đang kết nối…")}
+        </span>
+      </div>
+      <UpdateCheckButton
+        apiUrl={apiUrl}
+        info={info}
+        onChecked={onChecked}
+        variant="sidebar"
+      />
+    </footer>
+  );
+};
 
 /** Cong tac trong Cai dat: tu kiem tra ban moi khi mo app (lan duy nhat app tu ket noi Internet). */
 export const UpdateCheckToggle: React.FC<{
@@ -441,6 +461,8 @@ export const UpdateCheckToggle: React.FC<{
   /** Vua bat: kiem tra ngay de thanh bao ban moi hien luon, khong doi lan mo app sau. */
   onChecked?: (info: AppUpdateInfo) => void;
 }> = ({ apiUrl, isOpen, onChecked }) => {
+  const tr = useUiText();
+
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [error, setError] = useState("");
 
@@ -482,11 +504,11 @@ export const UpdateCheckToggle: React.FC<{
           <RefreshCw size={18} />
         </span>
         <span className="settings-toggle-text">
-          <strong>Tự kiểm tra bản mới khi mở app</strong>
+          <strong>{tr("Tự kiểm tra bản mới khi mở app")}</strong>
           <span>
-            Mỗi ngày hỏi GitHub một lần, không gửi văn bản, audio hay thông tin
-            máy. Tắt thì app hoàn toàn offline; vẫn kiểm tra tay được ở tab
-            Thông tin.
+            {tr(
+              "Mỗi ngày hỏi GitHub một lần, không gửi văn bản, audio hay thông tin máy. Tắt thì app hoàn toàn offline; vẫn kiểm tra tay được ở tab Thông tin."
+            )}
           </span>
         </span>
         <input
@@ -499,7 +521,7 @@ export const UpdateCheckToggle: React.FC<{
       </label>
       {error && (
         <p className="text-rose-600 dark:text-rose-400" role="alert">
-          {error}
+          {tr(error)}
         </p>
       )}
     </div>

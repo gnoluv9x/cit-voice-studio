@@ -8,6 +8,7 @@ import {
   REF_USED_SECONDS,
   type RefSelection,
 } from "../ref-audio";
+import { useUiText } from "../ui-language";
 
 interface ReferenceTrimmerProps {
   disabled?: boolean;
@@ -38,6 +39,8 @@ export const ReferenceTrimmer: React.FC<ReferenceTrimmerProps> = ({
   onChange,
   disabled = false,
 }) => {
+  const tr = useUiText();
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const duration = samples.length / sampleRate;
   const peaks = useMemo(() => computePeaks(samples, PEAK_BUCKETS), [samples]);
@@ -127,7 +130,7 @@ export const ReferenceTrimmer: React.FC<ReferenceTrimmerProps> = ({
       </div>
 
       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1.5 text-[12px] text-muted-foreground">
-        <label htmlFor="ref-start">Bắt đầu</label>
+        <label htmlFor="ref-start">{tr("Bắt đầu")}</label>
         <input
           className="h-1.5 cursor-pointer appearance-none rounded-lg bg-secondary accent-brand-500"
           disabled={disabled || duration <= selection.length}
@@ -150,7 +153,7 @@ export const ReferenceTrimmer: React.FC<ReferenceTrimmerProps> = ({
           {fmt(selection.start)}
         </span>
 
-        <label htmlFor="ref-length">Độ dài</label>
+        <label htmlFor="ref-length">{tr("Độ dài")}</label>
         <input
           className="h-1.5 cursor-pointer appearance-none rounded-lg bg-secondary accent-brand-500"
           disabled={disabled || maxLen <= minLen}
@@ -176,8 +179,8 @@ export const ReferenceTrimmer: React.FC<ReferenceTrimmerProps> = ({
 
       {selection.length > REF_USED_SECONDS && (
         <p className="text-[12px] text-amber-700 dark:text-amber-300">
-          Mô hình chỉ dùng {REF_USED_SECONDS} giây đầu của đoạn chọn (phần tô
-          đậm).
+          {tr("Mô hình chỉ dùng")} {REF_USED_SECONDS}{" "}
+          {tr("giây đầu của đoạn chọn (phần tô đậm).")}
         </p>
       )}
     </div>

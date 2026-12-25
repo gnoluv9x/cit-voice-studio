@@ -121,3 +121,44 @@ def test_endpoint_mp3(ws):
     c, _ = ws
     body = c.post("/api/tts/generate-with-subtitles", json={"text": "Xin chào các bạn thân mến.", "format": "mp3"}).json()
     assert body["format"] in ("mp3",) and len(base64.b64decode(body["audio_base64"])) > 0
+
+
+def test_sentence_pause_short_cjk():
+    units = build_units("「好。」是吗？好！", sentence_pause_ms=800)
+    assert [(u.text, u.pause_after) for u in units] == [
+        ("「好。」", 0.8), ("是吗？", 0.8), ("好！", 0.0)
+    ]
+    assert [u.text for u in build_units("好？！再见。", sentence_pause_ms=800)] == ["好？！", "再见。"]
+    for marks in ["?!", "？!", "!？"]:
+        units = build_units(f"好{marks}再见。", sentence_pause_ms=800)
+        assert [u.text for u in units] == [f"好{marks}", "再见。"]
+    assert [u.pause_after for u in build_units("好。\n好！", sentence_pause_ms=800)] == [0.8, 0.0]
+
+
+def test_sentence_pause_numbers_and_tags():
+    units = build_units("Giá 3.5, đúng chứ?! Vâng. [nghỉ 2s]\nĐược.\nXong.", sentence_pause_ms=300)
+    assert [u.text for u in units] == ["Giá 3.5, đúng chứ?!", "Vâng.", "Được.", "Xong."]
+    assert [u.pause_after for u in units] == [0.3, 2.0, 0.7, 0.0]
+    assert units[1].tag_pause
+    assert build_units("A. [pause 0s] B.", sentence_pause_ms=800)[0].pause_after == 0
+
+
+@pytest.mark.parametrize(("text", "first", "delay", "last"), [
+    ("Xin chào [nghỉ 2s]. Hẹn gặp lại.", "Xin chào.", 2.0, "Hẹn gặp lại."),
+    ("好[pause 0s]。再见！", "好。", 0.0, "再见！"),
+    ("好[pause 1s]？！再见！", "好？！", 1.0, "再见！"),
+])
+def test_sentence_pause_tag_before_punctuation(text, first, delay, last):
+    units = build_units(text, sentence_pause_ms=800)
+    assert [(u.text, u.pause_after) for u in units] == [(first, delay), (last, 0.0)]
+    assert units[0].tag_pause
+
+
+def test_sentence_pause_srt(ws):
+    client, _ = ws
+    res = client.post("/api/tts/generate-with-subtitles",
+                      json={"text": "Một. Hai.", "sentence_pause_ms": 800})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert "00:00:00,840 --> 00:00:00,880" in body["srt"]
+    assert body["duration_seconds"] == pytest.approx(0.88)

@@ -37,6 +37,11 @@ Không cần tài khoản · Không cần Internet sau khi cài · Văn bản v�
 | 🎧 **Podcast, hội thoại** | 🎬 **Lồng tiếng theo phụ đề** | 🔌 **API cho phần mềm khác** |
 | Mỗi nhân vật một giọng, ghép thành một file audio. | Thả file `.srt`, giọng đọc khớp đúng mốc thời gian của video. | Gọi từ script, phần mềm khác hay AI Agent qua `http://127.0.0.1:8001`. |
 
+### Bản tùy chỉnh 1.0.10
+
+- Chọn giao diện tiếng Việt hoặc tiếng Anh và tải Kokoro v1.1-zh ONNX FP32 trong Cài đặt. Bạn có thể đóng thông báo nếu cài mô hình gặp lỗi.
+- Chỉnh tốc độ, thời gian nghỉ giữa các câu và phụ đề ở góc dưới bên trái của tab Đọc văn bản.
+
 ### Có gì mới ở 1.0.8
 
 - **Vá lỗi bảo mật** ở bản GPU NVIDIA, theo bản vá của VieNeu-TTS 3.8.6 ([GHSA-v89x-433c-4w5r](https://github.com/pnnbao97/VieNeu-TTS/security/advisories/GHSA-v89x-433c-4w5r)): mô hình tải về không còn chạy được mã kèm theo trên máy bạn. Ứng dụng chỉ tải mô hình từ các nguồn cố định nên trước đó chưa bị khai thác, bản này chặn hẳn.
@@ -165,6 +170,7 @@ Bản Linux và macOS có file `HUONG-DAN.txt` đi kèm, hướng dẫn chi ti�
 - **Từ điển phát âm** dùng được như với VieNeu, tiện để sửa tên riêng, viết tắt mà mô hình đọc sai, ví dụ `CIT` → `C I T`, `Nguyễn` → `Nwin`, `km` → `kilometers`. Từ điển dùng chung cho mọi mô hình đọc được tiếng Việt.
 
 ### Giọng bản xứ với Kokoro (mới ở 1.0.6)
+- Để đọc tiếng Trung phổ thông, vào **Cài đặt → Mô hình AI → Quản lý mô hình AI**, chọn **Kokoro v1.1-zh** rồi bấm **Tải về & Áp dụng**. Bản ONNX FP32 chạy trên CPU, có 100 giọng Trung và 3 giọng Anh ở 24 kHz. Ứng dụng tải khoảng 393 MB cho mô hình và giọng, rồi tự cài bộ tách âm tiếng Trung. Không cần tải Kokoro v1.0 trước.
 - Tải thêm mô hình **Kokoro** trong **Cài đặt → Mô hình** (~350 MB, lần đầu ứng dụng tự cài thêm bộ tách âm khoảng 22 MB) để có **41 giọng bản xứ**: tiếng Anh (Mỹ, Anh), Tây Ban Nha, Pháp, Ý, Bồ Đào Nha, Hindi. Tiếng Nhật (~52 MB, chiếm ~250 MB trên ổ đĩa) và tiếng Trung (~25 MB) thêm bằng nút ngay dưới dòng Kokoro. Âm thanh 24 kHz.
 - Mỗi giọng là người bản xứ của một thứ tiếng; chọn giọng thì ô **Ngôn ngữ văn bản** tự chuyển sang tiếng đó. Giọng tiếng Anh tốt nhất; các thứ tiếng khác ít giọng hơn.
 - **Không đọc tiếng Việt**, không nhân bản giọng, không có thẻ cảm xúc; từ điển phát âm (viết theo cách đọc tiếng Việt) không áp dụng. Thẻ nghỉ dùng như bình thường.

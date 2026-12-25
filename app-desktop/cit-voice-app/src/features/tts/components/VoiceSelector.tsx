@@ -1,35 +1,11 @@
-import {
-  Check,
-  Loader2,
-  Play,
-  Sliders,
-  Square,
-  Star,
-  Trash2,
-} from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import { Check, Loader2, Play, Square, Star, Trash2 } from "lucide-react";
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchVoicePreview } from "../api";
 import { describeVoice, useModelCaps } from "../model-caps";
 import type { VoiceOption } from "../types";
+import { useUiText } from "../ui-language";
 import { voiceDetail } from "../voice-label";
-
-// Mốc của thanh tốc độ.
-const SPEED_MIN = 0.75;
-const SPEED_MAX = 1.5;
-const SPEED_NORMAL = 1.0;
-const SPEED_STEP = 0.05;
-
-/** Ép về trong khoảng và làm tròn 2 chữ số. Không làm tròn thì cộng dồn 0.05 kiểu
- *  dấu phẩy động cho ra 1.0500000000000003, hiện lên ô nhập rất xấu. */
-const clampSpeed = (v: number): number => {
-  if (!Number.isFinite(v)) {
-    return SPEED_NORMAL;
-  }
-  return Math.round(Math.min(SPEED_MAX, Math.max(SPEED_MIN, v)) * 100) / 100;
-};
-
-const stepSpeed = (v: number, dir: number): number =>
-  clampSpeed(v + dir * SPEED_STEP);
 
 // Số bảng màu avatar trong global.css (.studio-voice-avatar[data-tone]).
 const VOICE_TONES = 8;
@@ -57,9 +33,11 @@ function DeleteVoiceButton({
   name,
   onDelete,
 }: DeleteVoiceButtonProps) {
+  const tr = useUiText();
+
   return (
     <button
-      aria-label={`Xoá giọng ${name}`}
+      aria-label={tr("Xoá giọng {0}", name)}
       className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-40"
       disabled={disabled}
       onClick={(e) => {
@@ -67,7 +45,9 @@ function DeleteVoiceButton({
         e.stopPropagation();
         onDelete();
       }}
-      title="Xoá giọng nhân bản này (chỉ xoá được giọng của mô hình đang dùng)"
+      title={tr(
+        "Xoá giọng nhân bản này (chỉ xoá được giọng của mô hình đang dùng)"
+      )}
       type="button"
     >
       {busy ? (
@@ -92,6 +72,8 @@ function PreviewVoiceButton({
   onToggle,
   state,
 }: PreviewVoiceButtonProps) {
+  const tr = useUiText();
+
   let icon = <Play className="h-3.5 w-3.5 fill-current" />;
   if (state === "loading") {
     icon = <Loader2 className="h-3.5 w-3.5 animate-spin" />;
@@ -101,7 +83,9 @@ function PreviewVoiceButton({
   return (
     <button
       aria-label={
-        state === "idle" ? `Nghe thử giọng ${name}` : `Dừng nghe thử ${name}`
+        state === "idle"
+          ? tr("Nghe thử giọng {0}", name)
+          : tr("Dừng nghe thử {0}", name)
       }
       className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
         state === "idle"
@@ -116,8 +100,8 @@ function PreviewVoiceButton({
       }}
       title={
         state === "loading"
-          ? "Đang đọc mẫu (lần đầu mất vài giây)..."
-          : "Nghe thử giọng này"
+          ? tr("Đang đọc mẫu (lần đầu mất vài giây)...")
+          : tr("Nghe thử giọng này")
       }
       type="button"
     >
@@ -130,13 +114,11 @@ interface VoiceSelectorProps {
   /** Có thì hiện nút nghe thử trên từng giọng. */
   apiUrl?: string;
   disabled?: boolean;
-  onChangeSpeed: (speed: number) => void;
   onCloneVoice?: () => void;
   /** Xoá giọng nhân bản đã lưu; không truyền thì không hiện nút xoá. */
   onDeleteVoice?: (voiceId: string) => Promise<void>;
   onSelectVoice: (voiceId: string) => void;
   selectedVoiceId: string;
-  speed: number;
   voices: VoiceOption[];
 }
 
@@ -146,11 +128,11 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
   voices,
   selectedVoiceId,
   onSelectVoice,
-  speed,
-  onChangeSpeed,
   onDeleteVoice,
   disabled,
 }) => {
+  const tr = useUiText();
+
   // Giong Supertonic doc moi ngon ngu: the giong ghi ngon ngu dang chon.
   const { language, languageName, languages, setLanguage } = useModelCaps();
   // Chon tieng o "Ngon ngu van ban" thi chi hien giong Kokoro cua tieng do. Giong
@@ -259,7 +241,11 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
       }
       stopPreview();
       setPreviewError(
-        `Không nghe thử được "${voice.name}": ${e instanceof Error ? e.message : String(e)}`
+        tr(
+          'Không nghe thử được "{0}": {1}',
+          voice.name,
+          e instanceof Error ? e.message : String(e)
+        )
       );
     }
   };
@@ -270,7 +256,10 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
         onDeleteVoice &&
         // biome-ignore lint/suspicious/noAlert: xac nhan truoc thao tac khong hoan tac
         window.confirm(
-          `Xoá giọng nhân bản "${voice.name}"?\nThao tác này không hoàn tác được.`
+          tr(
+            'Xoá giọng nhân bản "{0}"?\nThao tác này không hoàn tác được.',
+            voice.name
+          )
         )
       )
     ) {
@@ -282,7 +271,11 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
       await onDeleteVoice(voice.id);
     } catch (e) {
       setDeleteError(
-        `Không xoá được "${voice.name}": ${e instanceof Error ? e.message : String(e)}`
+        tr(
+          'Không xoá được "{0}": {1}',
+          voice.name,
+          e instanceof Error ? e.message : String(e)
+        )
       );
     } finally {
       setDeletingId(null);
@@ -319,26 +312,6 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
     "all" | "female" | "male" | "cloned"
   >("all");
 
-  // Ô nhập giữ bản nháp dạng chuỗi trong lúc gõ. Nếu ép kiểu số ngay từng phím thì
-  // người dùng không xoá hết được để gõ lại, và "1." sẽ bị nhảy về 1 giữa chừng.
-  const [speedDraft, setSpeedDraft] = useState<string>(speed.toFixed(2));
-  const [speedFocused, setSpeedFocused] = useState(false);
-
-  // Nút trượt / nút +- đổi giá trị thì ô nhập phải theo, trừ khi đang gõ dở.
-  React.useEffect(() => {
-    if (!speedFocused) {
-      setSpeedDraft(speed.toFixed(2));
-    }
-  }, [speed, speedFocused]);
-
-  const commitSpeedDraft = () => {
-    setSpeedFocused(false);
-    const parsed = Number.parseFloat(speedDraft.replace(",", "."));
-    const next = Number.isFinite(parsed) ? clampSpeed(parsed) : speed;
-    onChangeSpeed(next);
-    setSpeedDraft(next.toFixed(2));
-  };
-
   const filteredVoices = voices.filter((v) => {
     if (!matchesLanguage(v)) {
       return false;
@@ -357,32 +330,45 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
 
   const selectedRowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (selectedVoiceId && filterGender) {
-      selectedRowRef.current?.scrollIntoView({ block: "nearest" });
+    // Chỉ cuộn danh sách giọng, tránh kéo ô soạn thảo ra khỏi màn hình hẹp.
+    const row = selectedRowRef.current;
+    const list = row?.parentElement;
+    if (!(selectedVoiceId && filterGender && row && list)) {
+      return;
+    }
+    const item = row.getBoundingClientRect();
+    const bounds = list.getBoundingClientRect();
+    if (item.top < bounds.top) {
+      list.scrollTop += item.top - bounds.top;
+    } else if (item.bottom > bounds.bottom) {
+      list.scrollTop += item.bottom - bounds.bottom;
     }
   }, [selectedVoiceId, filterGender]);
 
   return (
     <div className="studio-voice-selector flex h-full flex-col">
       <div className="studio-voice-heading">
-        <h2>Giọng đọc</h2>
+        <h2>{tr("Giọng đọc")}</h2>
         {onCloneVoice && (
           <button
             className="text-primary text-xs"
             onClick={onCloneVoice}
             type="button"
           >
-            + Nhân bản giọng
+            {tr("+ Nhân bản giọng")}
           </button>
         )}
       </div>
-      <fieldset aria-label="Lọc giọng đọc" className="studio-voice-filter">
+      <fieldset
+        aria-label={tr("Lọc giọng đọc")}
+        className="studio-voice-filter"
+      >
         {(
           [
-            { value: "all", label: "Tất cả" },
-            { value: "male", label: "Nam" },
-            { value: "female", label: "Nữ" },
-            { value: "cloned", label: "Của tôi" },
+            { value: "all", label: tr("Tất cả") },
+            { value: "male", label: tr("Nam") },
+            { value: "female", label: tr("Nữ") },
+            { value: "cloned", label: tr("Của tôi") },
           ] as const
         ).map((filter) => (
           <button
@@ -403,7 +389,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
         >
           <span className="min-w-0 flex-1">{deleteError}</span>
           <button
-            aria-label="Đóng thông báo"
+            aria-label={tr("Đóng thông báo")}
             className="font-bold"
             onClick={() => setDeleteError(null)}
             type="button"
@@ -420,7 +406,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
         >
           <span className="min-w-0 flex-1">{previewError}</span>
           <button
-            aria-label="Đóng thông báo"
+            aria-label={tr("Đóng thông báo")}
             className="font-bold"
             onClick={() => setPreviewError(null)}
             type="button"
@@ -434,7 +420,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
       <div className="studio-voice-list">
         {filteredVoices.length === 0 ? (
           <div className="flex h-20 flex-col items-center justify-center text-muted-foreground text-xs">
-            <span>Không tìm thấy giọng đọc phù hợp</span>
+            <span>{tr("Không tìm thấy giọng đọc phù hợp")}</span>
           </div>
         ) : (
           filteredVoices.map((voice) => {
@@ -474,7 +460,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
                         {/* Vùng miền đã có ở dòng dưới; nhãn "Nam" riêng dễ đọc nhầm giới tính. */}
                         {voice.featured && (
                           <Star
-                            aria-label="Giọng tác giả VieNeu-TTS chọn"
+                            aria-label={tr("Giọng tác giả VieNeu-TTS chọn")}
                             className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400"
                           />
                         )}
@@ -482,7 +468,10 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
                       <p className="line-clamp-1 text-muted-foreground text-xs">
                         {languages.length > 0
                           ? describeVoice(voice.description ?? "", languageName)
-                          : voiceDetail(voice) || "Giọng đọc có sẵn"}
+                              .split(" · ")
+                              .map((part) => tr(part))
+                              .join(" · ")
+                          : voiceDetail(voice, tr) || tr("Giọng đọc có sẵn")}
                       </p>
                     </div>
                   </div>
@@ -492,88 +481,6 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
             );
           })
         )}
-      </div>
-
-      {/* Tốc độ đọc */}
-      <div className="studio-speed">
-        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-          <div className="flex items-center gap-1.5 font-medium text-foreground/80">
-            <Sliders className="h-3.5 w-3.5 text-brand-500" />
-            <span>
-              Tốc độ ·{" "}
-              {speed.toLocaleString("vi-VN", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-              ×
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <button
-              aria-label="Giảm tốc độ"
-              className="flex h-6 w-6 items-center justify-center rounded border border-border/80 bg-background font-bold text-foreground/70 text-sm leading-none transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={disabled || speed <= SPEED_MIN}
-              onClick={() => onChangeSpeed(stepSpeed(speed, -1))}
-              type="button"
-            >
-              &minus;
-            </button>
-            <input
-              className="h-6 w-14 rounded border border-border/80 bg-background px-1 text-center font-bold font-mono text-brand-600 text-xs outline-none focus:border-brand-500 disabled:opacity-40 dark:text-brand-400"
-              disabled={disabled}
-              max={SPEED_MAX}
-              min={SPEED_MIN}
-              onBlur={() => commitSpeedDraft()}
-              onChange={(e) => setSpeedDraft(e.target.value)}
-              onFocus={() => setSpeedFocused(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  commitSpeedDraft();
-                  e.currentTarget.blur();
-                }
-              }}
-              step={SPEED_STEP}
-              type="number"
-              value={speedDraft}
-            />
-            <button
-              aria-label="Tăng tốc độ"
-              className="flex h-6 w-6 items-center justify-center rounded border border-border/80 bg-background font-bold text-foreground/70 text-sm leading-none transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={disabled || speed >= SPEED_MAX}
-              onClick={() => onChangeSpeed(stepSpeed(speed, 1))}
-              type="button"
-            >
-              +
-            </button>
-            <button
-              className="ml-1 h-6 rounded border border-border/80 bg-background px-2 font-semibold text-muted-foreground text-xs transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-              disabled={disabled || speed === SPEED_NORMAL}
-              onClick={() => onChangeSpeed(SPEED_NORMAL)}
-              type="button"
-            >
-              Chuẩn
-            </button>
-          </div>
-        </div>
-
-        <input
-          className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-secondary accent-brand-500"
-          disabled={disabled}
-          max={SPEED_MAX}
-          min={SPEED_MIN}
-          onChange={(e) =>
-            onChangeSpeed(clampSpeed(Number.parseFloat(e.target.value)))
-          }
-          step={SPEED_STEP}
-          type="range"
-          value={speed}
-        />
-
-        <div className="flex justify-between px-0.5 text-muted-foreground text-xs">
-          <span>0,75× · Chậm</span>
-          <span>1,50× · Nhanh</span>
-        </div>
       </div>
     </div>
   );

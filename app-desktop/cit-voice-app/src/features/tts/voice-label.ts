@@ -1,4 +1,5 @@
 import type { VoiceOption } from "./types";
+import type { UiText } from "./ui-text";
 
 // Mo ta tu /voices co dang "Nam · Bac · Phong cach tin tuc · 48 kHz". Doc thang
 // ra "Nam · Nam" (gioi tinh · vung) de gay nham, nen tach lai thanh
@@ -20,29 +21,29 @@ export function voiceStyle(v: VoiceOption): string {
 }
 
 /** "Nam, miền Bắc · Tin tức" - rỗng khi không có thông tin. */
-export function voiceDetail(v: VoiceOption): string {
+export function voiceDetail(v: VoiceOption, tr: UiText): string {
   if (v.isCloned) {
-    return "Giọng nhân bản";
+    return tr("Giọng nhân bản");
   }
   const who: string[] = [];
   if (v.gender === "male") {
-    who.push("Nam");
+    who.push(tr("Nam"));
   } else if (v.gender === "female") {
-    who.push("Nữ");
+    who.push(tr("Nữ"));
   }
   if (v.region === "North") {
-    who.push("miền Bắc");
+    who.push(tr("miền Bắc"));
   } else if (v.region === "South") {
-    who.push("miền Nam");
+    who.push(tr("miền Nam"));
   } else if (v.region === "Central") {
-    who.push("miền Trung");
+    who.push(tr("miền Trung"));
   }
-  const style = voiceStyle(v);
+  const style = tr(voiceStyle(v));
   return [who.join(", "), style].filter(Boolean).join(" · ");
 }
 
-export function voiceOptionLabel(v: VoiceOption): string {
-  const detail = voiceDetail(v);
+export function voiceOptionLabel(v: VoiceOption, tr: UiText): string {
+  const detail = voiceDetail(v, tr);
   return detail ? `${v.name} - ${detail}` : v.name;
 }
 

@@ -6,6 +6,8 @@ import {
   X,
 } from "lucide-react";
 import type { DownloadState } from "../types";
+import { useUiText } from "../ui-language";
+import type { UiText } from "../ui-text";
 
 interface ModelOperationStatusProps {
   busy: boolean;
@@ -13,6 +15,7 @@ interface ModelOperationStatusProps {
   error: string | null;
   modelName: string;
   onCancel: () => void;
+  onDismiss: () => void;
   onRetry?: () => void;
   status: DownloadState;
 }
@@ -23,41 +26,51 @@ function size(bytes: number): string {
     : `${Math.round(bytes / 1024 ** 2)} MB`;
 }
 
-function titleFor(status: DownloadState, cancelling: boolean): string {
+function titleFor(
+  tr: UiText,
+  status: DownloadState,
+  cancelling: boolean
+): string {
   if (cancelling && status.state === "downloading") {
-    return "Đang huỷ tải…";
+    return tr("Đang huỷ tải…");
   }
   if (status.state === "applying") {
-    return "Đang áp dụng mô hình…";
+    return tr("Đang áp dụng mô hình…");
   }
   if (status.state === "downloading") {
     if (status.phase === "gpu_setup") {
-      return "Đang cài bộ hỗ trợ GPU…";
+      return tr("Đang cài bộ hỗ trợ GPU…");
     }
     if (status.phase === "addon_setup") {
-      return "Đang cài bộ tách âm…";
+      return tr("Đang cài bộ tách âm…");
     }
-    return status.pack ? "Đang tải gói ngôn ngữ…" : "Đang tải mô hình…";
+    return status.pack ? tr("Đang tải gói ngôn ngữ…") : tr("Đang tải mô hình…");
   }
   if (status.state === "ready") {
-    return status.pack ? "Đã thêm ngôn ngữ" : "Mô hình đã sẵn sàng";
+    return status.pack ? tr("Đã thêm ngôn ngữ") : tr("Mô hình đã sẵn sàng");
   }
-  return status.state === "cancelled" ? "Đã huỷ tải" : "Chưa hoàn tất thao tác";
+  return status.state === "cancelled"
+    ? tr("Đã huỷ tải")
+    : tr("Chưa hoàn tất thao tác");
 }
 
-function helpFor(status: DownloadState, measured: boolean): string {
+function helpFor(tr: UiText, status: DownloadState, measured: boolean): string {
   if (status.state === "applying") {
-    return "Đang nạp dữ liệu vào bộ nhớ.";
+    return tr("Đang nạp dữ liệu vào bộ nhớ.");
   }
   if (status.phase === "gpu_setup") {
-    return "Đang chuẩn bị thư viện GPU. Lần đầu có thể mất vài phút.";
+    return tr("Đang chuẩn bị thư viện GPU. Lần đầu có thể mất vài phút.");
   }
   if (status.phase === "addon_setup") {
-    return "Đang tải và cài bộ tách âm từ PyPI vào thư mục riêng. Lần đầu có thể mất vài phút.";
+    return tr(
+      "Đang tải và cài bộ tách âm từ PyPI vào thư mục riêng. Lần đầu có thể mất vài phút."
+    );
   }
   return measured
-    ? "Tải xong, ứng dụng sẽ tự áp dụng mô hình."
-    : "Đang kiểm tra các file cần tải. Tiến độ sẽ hiện khi bắt đầu nhận dữ liệu.";
+    ? tr("Tải xong, ứng dụng sẽ tự áp dụng mô hình.")
+    : tr(
+        "Đang kiểm tra các file cần tải. Tiến độ sẽ hiện khi bắt đầu nhận dữ liệu."
+      );
 }
 
 function iconFor(running: boolean, failure: boolean, ready: boolean) {
@@ -76,9 +89,12 @@ export function ModelOperationStatus({
   error,
   modelName,
   onCancel,
+  onDismiss,
   onRetry,
   status,
 }: ModelOperationStatusProps) {
+  const tr = useUiText();
+
   const running = status.state === "downloading" || status.state === "applying";
   const failure = error || (status.state === "error" ? status.message : null);
   if (
@@ -102,9 +118,19 @@ export function ModelOperationStatus({
           size={20}
         />
         <div>
-          <strong>{titleFor(status, cancelling)}</strong>
-          <p className="model-operation-name">{modelName}</p>
+          <strong>{titleFor(tr, status, cancelling)}</strong>
+          <p className="model-operation-name">{tr(modelName)}</p>
         </div>
+        {failure && (
+          <button
+            aria-label={tr("Đóng thông báo lỗi")}
+            className="model-operation-button model-operation-dismiss"
+            onClick={onDismiss}
+            type="button"
+          >
+            <X aria-hidden="true" size={16} /> {tr("Đóng")}
+          </button>
+        )}
       </div>
       {running && (
         <OperationProgress
@@ -115,11 +141,11 @@ export function ModelOperationStatus({
       )}
       {failure && (
         <p className="model-operation-help" role="alert">
-          {failure}
+          {tr(failure)}
         </p>
       )}
       {!(running || failure) && status.message && (
-        <p className="model-operation-help">{status.message}</p>
+        <p className="model-operation-help">{tr(status.message)}</p>
       )}
       {failure && !running && onRetry && (
         <button
@@ -128,7 +154,7 @@ export function ModelOperationStatus({
           onClick={onRetry}
           type="button"
         >
-          <Download aria-hidden="true" size={14} /> Thử lại
+          <Download aria-hidden="true" size={14} /> {tr("Thử lại")}
         </button>
       )}
     </section>
@@ -140,6 +166,8 @@ function OperationProgress({
   cancelling,
   onCancel,
 }: Pick<ModelOperationStatusProps, "status" | "cancelling" | "onCancel">) {
+  const tr = useUiText();
+
   const measured =
     status.state === "downloading" &&
     status.phase !== "gpu_setup" &&
@@ -148,18 +176,18 @@ function OperationProgress({
   const percent = Math.min(100, Math.max(0, Math.round(status.percent)));
   return (
     <>
-      <p className="model-operation-help">{helpFor(status, measured)}</p>
+      <p className="model-operation-help">{helpFor(tr, status, measured)}</p>
       <div
         aria-label={
           status.state === "applying"
-            ? "Tiến trình áp dụng mô hình"
-            : "Tiến trình tải mô hình"
+            ? tr("Tiến trình áp dụng mô hình")
+            : tr("Tiến trình tải mô hình")
         }
         aria-valuemax={100}
         aria-valuemin={0}
         aria-valuenow={measured ? percent : undefined}
         aria-valuetext={
-          measured ? `${percent}%` : "Đang xử lý, chưa có phần trăm tiến độ"
+          measured ? `${percent}%` : tr("Đang xử lý, chưa có phần trăm tiến độ")
         }
         className="model-operation-track"
         role="progressbar"
@@ -170,11 +198,14 @@ function OperationProgress({
         />
       </div>
       <div className="model-operation-details">
-        <span className="model-operation-file" title={status.current_file}>
-          {status.current_file ||
+        <span
+          className="model-operation-file"
+          title={tr(status.current_file || "")}
+        >
+          {tr(status.current_file || "") ||
             (status.state === "applying"
-              ? "Đang khởi tạo mô hình"
-              : "Đang chuẩn bị…")}
+              ? tr("Đang khởi tạo mô hình")
+              : tr("Đang chuẩn bị…"))}
         </span>
         {measured && (
           <strong>
@@ -190,7 +221,7 @@ function OperationProgress({
           type="button"
         >
           <X aria-hidden="true" size={14} />
-          {cancelling ? "Đang huỷ…" : "Huỷ tải"}
+          {cancelling ? tr("Đang huỷ…") : tr("Huỷ tải")}
         </button>
       )}
     </>

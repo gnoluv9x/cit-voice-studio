@@ -11,6 +11,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { useModelCaps } from "../model-caps";
 import { cleanMarkdown } from "../text-tools";
+import { useUiText } from "../ui-language";
 import { useCaretInsert } from "../use-caret-insert";
 import { EmotionBar } from "./EmotionBar";
 
@@ -79,6 +80,8 @@ export const TextEditor: React.FC<TextEditorProps> = ({
   onOpenDictionary,
   disabled,
 }) => {
+  const tr = useUiText();
+
   const { languages, readsVietnamese } = useModelCaps();
   const multilingual = languages.length > 0;
   const charCount = text.length;
@@ -127,12 +130,12 @@ export const TextEditor: React.FC<TextEditorProps> = ({
   const handleClean = () => {
     const cleaned = cleanMarkdown(text);
     if (cleaned === text) {
-      setNotice("Không có ký hiệu cần làm sạch");
+      setNotice(tr("Không có ký hiệu cần làm sạch"));
       return;
     }
     setUndo({ before: text, after: cleaned });
     onChange(cleaned);
-    setNotice("Đã làm sạch ký hiệu định dạng");
+    setNotice(tr("Đã làm sạch ký hiệu định dạng"));
   };
 
   const canUndo = undo !== null && text === undo.after;
@@ -148,10 +151,11 @@ export const TextEditor: React.FC<TextEditorProps> = ({
   return (
     <div className="studio-text-editor">
       <div className="studio-editor-heading">
-        <h2>Đọc văn bản</h2>
+        <h2>{tr("Đọc văn bản")}</h2>
         <span className="studio-editor-stats">
-          {charCount.toLocaleString("vi-VN")} ký tự · {wordCount} từ ·{" "}
-          {sentenceCount} câu · ~{Math.ceil(wordCount / 2.5)} giây
+          {charCount.toLocaleString(tr("vi-VN"))} {tr("ký tự ·")} {wordCount}{" "}
+          {tr("từ ·")} {sentenceCount} {tr("câu · ~")}
+          {Math.ceil(wordCount / 2.5)} {tr("giây")}
         </span>
       </div>
       <div className="studio-editor-toolbar">
@@ -167,64 +171,68 @@ export const TextEditor: React.FC<TextEditorProps> = ({
               className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-amber-600 text-xs transition-colors hover:bg-amber-500/10 disabled:opacity-50 dark:text-amber-400"
               disabled={disabled}
               onClick={handleUndo}
-              title="Trả lại văn bản trước khi làm sạch"
+              title={tr("Trả lại văn bản trước khi làm sạch")}
               type="button"
             >
               <Undo2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Hoàn tác</span>
+              <span className="hidden sm:inline">{tr("Hoàn tác")}</span>
             </button>
           )}
           <button
             className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-muted-foreground text-xs transition-colors hover:bg-secondary/80 hover:text-foreground disabled:opacity-50"
             disabled={!text || disabled}
             onClick={handleClean}
-            title="Bỏ ký hiệu định dạng khi dán từ ChatGPT/Gemini… (**đậm**, ## tiêu đề, > trích dẫn, link) để app không đọc thành tiếng"
+            title={tr(
+              "Bỏ ký hiệu định dạng khi dán từ ChatGPT/Gemini… (**đậm**, ## tiêu đề, > trích dẫn, link) để app không đọc thành tiếng"
+            )}
             type="button"
           >
             <Eraser className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Làm sạch</span>
+            <span className="hidden sm:inline">{tr("Làm sạch")}</span>
           </button>
           {/* Tu dien viet cach doc tieng Viet: an khi mo hinh khong doc tieng Viet (Kokoro). */}
           {onOpenDictionary && readsVietnamese && (
             <button
               className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-violet-600 text-xs transition-colors hover:bg-violet-500/10 dark:text-violet-400"
               onClick={onOpenDictionary}
-              title="Từ điển phát âm - dạy app đọc từ viết tắt (KTX → ký túc xá)"
+              title={tr(
+                "Từ điển phát âm - dạy app đọc từ viết tắt (KTX → ký túc xá)"
+              )}
               type="button"
             >
               <BookOpen className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Từ điển</span>
+              <span className="hidden sm:inline">{tr("Từ điển")}</span>
             </button>
           )}
           <button
             className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-muted-foreground text-xs transition-colors hover:bg-secondary/80 hover:text-foreground disabled:opacity-50"
             disabled={disabled}
             onClick={handlePaste}
-            title="Dán từ Clipboard"
+            title={tr("Dán từ Clipboard")}
             type="button"
           >
             <Clipboard className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Dán</span>
+            <span className="hidden sm:inline">{tr("Dán")}</span>
           </button>
           <button
             className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-muted-foreground text-xs transition-colors hover:bg-secondary/80 hover:text-foreground disabled:opacity-50"
             disabled={!text || disabled}
             onClick={handleCopy}
-            title="Sao chép văn bản"
+            title={tr("Sao chép văn bản")}
             type="button"
           >
             <Copy className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Chép</span>
+            <span className="hidden sm:inline">{tr("Chép")}</span>
           </button>
           <button
             className="flex items-center gap-1 rounded-md px-2 py-1 font-medium text-rose-500 text-xs transition-colors hover:bg-rose-500/10 disabled:opacity-50"
             disabled={!text || disabled}
             onClick={() => onChange("")}
-            title="Xóa toàn bộ"
+            title={tr("Xóa toàn bộ")}
             type="button"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Xóa</span>
+            <span className="hidden sm:inline">{tr("Xóa")}</span>
           </button>
         </div>
       </div>
@@ -235,12 +243,15 @@ export const TextEditor: React.FC<TextEditorProps> = ({
       {/* Ô văn bản tự cuộn, không làm cuộn trang. */}
       <div className="studio-textarea-area">
         <textarea
-          aria-label="Văn bản cần đọc"
+          aria-label={tr("Văn bản cần đọc")}
           className="studio-textarea"
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           onFocus={onFocus}
-          placeholder={`Nhập hoặc dán nội dung văn bản ${multilingual ? "" : "tiếng Việt "}bạn muốn chuyển thành giọng nói tại đây...`}
+          placeholder={tr(
+            "Nhập hoặc dán nội dung văn bản {0}bạn muốn chuyển thành giọng nói tại đây...",
+            multilingual ? "" : tr("tiếng Việt ")
+          )}
           ref={textareaRef}
           spellCheck={false}
           value={text}
@@ -251,7 +262,7 @@ export const TextEditor: React.FC<TextEditorProps> = ({
       <div className="flex flex-wrap items-center gap-1.5 border-border/40 border-t bg-muted/20 px-3 py-1.5 sm:px-3.5">
         <span className="mr-0.5 flex items-center gap-1 font-medium text-muted-foreground text-xs">
           <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-          Mẫu:
+          {tr("Mẫu:")}
         </span>
         {(multilingual ? PRESET_SAMPLES_FOREIGN : PRESET_SAMPLES).map(
           (sample) => (
@@ -262,7 +273,7 @@ export const TextEditor: React.FC<TextEditorProps> = ({
               onClick={() => onChange(sample.text)}
               type="button"
             >
-              {sample.label}
+              {tr(sample.label)}
             </button>
           )
         )}

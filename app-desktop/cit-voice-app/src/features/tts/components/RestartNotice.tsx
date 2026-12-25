@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, RotateCw } from "lucide-react";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { fetchRestartSupport, restartApp } from "../api";
+import { useUiText } from "../ui-language";
 
 /** App co tu khoi dong lai duoc khong (chi ban desktop; chay run_stream thi khong). */
 export function useAppRestart(apiUrl: string) {
@@ -49,6 +50,8 @@ export const RestartNotice: React.FC<RestartNoticeProps> = ({
   apiUrl,
   message,
 }) => {
+  const tr = useUiText();
+
   const { error, restart, restarting, supported } = useAppRestart(apiUrl);
 
   return (
@@ -65,11 +68,12 @@ export const RestartNotice: React.FC<RestartNoticeProps> = ({
         )}
         <span>
           {restarting ? (
-            "Đang khởi động lại… cửa sổ sẽ đóng rồi tự mở lại sau vài giây."
+            tr("Đang khởi động lại… cửa sổ sẽ đóng rồi tự mở lại sau vài giây.")
           ) : (
             <>
-              <strong>{message}</strong> Cần khởi động lại ứng dụng để áp dụng
-              {supported ? "." : " - hãy tắt rồi mở lại ứng dụng."}
+              <strong>{message}</strong>{" "}
+              {tr("Cần khởi động lại ứng dụng để áp dụng")}
+              {supported ? "." : tr(" - hãy tắt rồi mở lại ứng dụng.")}
             </>
           )}
         </span>
@@ -80,13 +84,13 @@ export const RestartNotice: React.FC<RestartNoticeProps> = ({
           onClick={restart}
           type="button"
         >
-          <RotateCw className="h-3.5 w-3.5" /> Khởi động lại ngay
+          <RotateCw className="h-3.5 w-3.5" /> {tr("Khởi động lại ngay")}
         </button>
       )}
       {error && (
         <p className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {error}
+          {tr(error)}
         </p>
       )}
     </div>
