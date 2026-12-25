@@ -155,4 +155,10 @@ pypinyin==0.55.0 \
     --hash=sha256:d53b1e8ad2cdb815fb2cb604ed3123372f5a28c6f447571244aca36fc62a286f
 """
 
-PACK_LOCKS = {"ja": JA_LOCK, "zh": ZH_LOCK}
+ZH11_LOCK = ZH_LOCK + r"""
+pypinyin-dict==0.9.0 \
+    --hash=sha256:10cfbe40af87d704b867533177be8cd72837da9e224755dd275798e88097067a \
+    --hash=sha256:8c491396baa1567311f2ec759cbc154638f3bcefdc711d34e53e373e3a429fa5
+"""
+
+PACK_LOCKS = {"ja": JA_LOCK, "zh": ZH_LOCK, "zh11": ZH11_LOCK}

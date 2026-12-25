@@ -17,6 +17,8 @@ import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useModelDownload } from "../hooks/useModelDownload";
 import type { LanguagePack, ModelOption } from "../types";
+import { useUiText } from "../ui-language";
+import type { UiText } from "../ui-text";
 import { ModelOperationStatus } from "./model-operation-status";
 
 interface ModelManagerProps {
@@ -41,23 +43,32 @@ interface TrangThai {
   text: string;
 }
 
-function trangThai(m: ModelOption): TrangThai {
+function trangThai(tr: UiText, m: ModelOption): TrangThai {
   if (m.compatible === false) {
     return {
       kind: "blocked",
-      text: m.unavailable_reason ?? "Máy này không chạy được",
+      text: tr(m.unavailable_reason ?? "Máy này không chạy được"),
     };
   }
   if (m.downloaded) {
     if (m.needs_gpu_setup) {
-      return { kind: "setup", text: "Đã tải mô hình · Chưa cài bộ hỗ trợ GPU" };
+      return {
+        kind: "setup",
+        text: tr("Đã tải mô hình · Chưa cài bộ hỗ trợ GPU"),
+      };
     }
     if (m.needs_addon_setup) {
-      return { kind: "setup", text: "Đã tải mô hình · Chưa cài bộ tách âm" };
+      return {
+        kind: "setup",
+        text: tr("Đã tải mô hình · Chưa cài bộ tách âm"),
+      };
     }
-    return { kind: "ready", text: "Đã tải" };
+    return { kind: "ready", text: tr("Đã tải") };
   }
-  return { kind: "missing", text: `Chưa tải · ${docGon(m.approx_bytes ?? 0)}` };
+  return {
+    kind: "missing",
+    text: tr("Chưa tải · {0}", docGon(m.approx_bytes ?? 0)),
+  };
 }
 
 // Nhãn nổi bật trong tên mô hình; các phần khác trong ngoặc là thông số thường.
@@ -116,16 +127,18 @@ function PackList({
   disabled,
   onAddPack,
 }: Pick<ModelRowProps, "model" | "disabled" | "onAddPack">) {
+  const tr = useUiText();
+
   if (!(model.packs?.length && model.downloaded) || model.needs_addon_setup) {
     return null;
   }
   return (
     <div className="model-card-packs">
-      <span>Thêm ngôn ngữ:</span>
+      <span>{tr("Thêm ngôn ngữ:")}</span>
       {model.packs.map((p) =>
         p.installed ? (
           <span className="model-tag" data-highlight="brand" key={p.code}>
-            {p.name} · Đã cài
+            {tr(p.name)} {tr("· Đã cài")}
           </span>
         ) : (
           <button
@@ -137,7 +150,7 @@ function PackList({
           >
             <Download size={12} />
             <span>
-              {p.name} (~{docGon(p.approx_bytes)})
+              {tr(p.name)} (~{docGon(p.approx_bytes)})
             </span>
           </button>
         )
@@ -147,22 +160,23 @@ function PackList({
 }
 
 function nhanNut(
+  tr: UiText,
   model: ModelOption,
   pending?: "downloading" | "applying"
 ): string {
   if (pending === "applying") {
-    return "Đang áp dụng…";
+    return tr("Đang áp dụng…");
   }
   if (pending) {
-    return "Đang tải…";
+    return tr("Đang tải…");
   }
   if (model.needs_gpu_setup) {
-    return "Cài hỗ trợ GPU";
+    return tr("Cài hỗ trợ GPU");
   }
   if (!model.downloaded) {
-    return "Tải về & Áp dụng";
+    return tr("Tải về & Áp dụng");
   }
-  return model.needs_addon_setup ? "Cài bộ tách âm" : "Áp dụng";
+  return model.needs_addon_setup ? tr("Cài bộ tách âm") : tr("Áp dụng");
 }
 
 function ModelRow({
@@ -173,19 +187,21 @@ function ModelRow({
   onAddPack,
   pending,
 }: ModelRowProps) {
+  const tr = useUiText();
+
   const khongChayDuoc = model.compatible === false;
   const { title, tags } = tachTen(model.name);
-  const tt = trangThai(model);
+  const tt = trangThai(tr, model);
   const Icon = bieuTuong(model);
   // Ghi chú ngắn, hiển thị đầy đủ cạnh trạng thái và tự xuống dòng khi cần.
   const ghiChu = [
     model.needs_gpu_setup && !khongChayDuoc
-      ? "Cài thêm thư viện GPU; cần mạng và ít nhất 12 GB trống."
+      ? tr("Cài thêm thư viện GPU; cần mạng và ít nhất 12 GB trống.")
       : "",
     model.needs_addon_setup && !khongChayDuoc
-      ? "Cài thêm bộ tách âm (khoảng 22 MB, tải từ PyPI)."
+      ? tr("Ứng dụng sẽ tải bộ tách âm cần thiết từ PyPI.")
       : "",
-    model.note ?? "",
+    tr(model.note ?? ""),
   ]
     .filter(Boolean)
     .join(" ");
@@ -207,11 +223,11 @@ function ModelRow({
               data-highlight={NHAN_NOI_BAT.get(tag)}
               key={tag}
             >
-              {tag}
+              {tr(tag)}
             </span>
           ))}
           {model.supports_cloning && !khongChayDuoc && (
-            <span className="model-tag">Nhân bản giọng</span>
+            <span className="model-tag">{tr("Nhân bản giọng")}</span>
           )}
         </div>
         <p className="model-card-status" data-kind={tt.kind}>
@@ -228,7 +244,7 @@ function ModelRow({
       {dangDung && (
         <span className="model-card-current">
           <Check size={14} strokeWidth={3} />
-          Đang dùng
+          {tr("Đang dùng")}
         </span>
       )}
       {!(dangDung || khongChayDuoc) && (
@@ -244,7 +260,7 @@ function ModelRow({
           ) : (
             !model.downloaded && <Download size={14} />
           )}
-          <span>{nhanNut(model, pending)}</span>
+          <span>{nhanNut(tr, model, pending)}</span>
         </button>
       )}
     </div>
@@ -263,6 +279,8 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
   enabled,
   onModelSwitched,
 }) => {
+  const tr = useUiText();
+
   // Thu gon mac dinh, giong khoi API - phan lon nguoi dung khong can mo moi lan
   // vao Cai dat, va useModelDownload chi bat dau poll khi thuc su mo ra.
   const [isExpanded, setIsExpanded] = useState(initialExpanded);
@@ -272,6 +290,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
     status,
     busy,
     cancelling,
+    dismissError,
     error,
     download,
     apply,
@@ -353,7 +372,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
       >
         <span className="flex items-center gap-1.5 font-semibold text-foreground">
           <Layers className="h-4 w-4 text-brand-500" />
-          <span>Quản lý mô hình AI</span>
+          <span>{tr("Quản lý mô hình AI")}</span>
         </span>
         {isExpanded ? (
           <ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -370,9 +389,10 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
               cancelling={cancelling}
               error={error}
               modelName={
-                operationModel?.name ?? status.model_id ?? "Mô hình AI"
+                operationModel?.name ?? status.model_id ?? tr("Mô hình AI")
               }
               onCancel={cancel}
+              onDismiss={dismissError}
               onRetry={coTheThuLai ? thuLai : undefined}
               status={status}
             />

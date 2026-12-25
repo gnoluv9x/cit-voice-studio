@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional, Tuple
 
 V3_REPO = "pnnbao-ump/VieNeu-TTS-v3-Turbo"
@@ -63,7 +64,11 @@ KOKORO_ID = "Kokoro-82M (Multilingual)"
 KOKORO_TORCH_REPO = "hexgrad/Kokoro-82M"
 KOKORO_TORCH_REVISION = "f3ff3571791e39611d31c381e3a41a3af07b4987"
 KOKORO_GPU_ID = "Kokoro-82M (Multilingual, GPU)"
-KOKORO_IDS = (KOKORO_ID, KOKORO_GPU_ID)
+KOKORO_ZH_REPO = "onnx-community/Kokoro-82M-v1.1-zh-ONNX"
+KOKORO_ZH_REVISION = "6cc0f0d2ebe369a68b0df87c2b65c1af8c0ac3e3"
+KOKORO_ZH_ID = "Kokoro-82M-v1.1-zh (fp32)"
+KOKORO_V1_IDS = (KOKORO_ID, KOKORO_GPU_ID)
+KOKORO_IDS = (*KOKORO_V1_IDS, KOKORO_ZH_ID)
 # Gói cơ bản: tiếng Anh + các thứ tiếng espeak đọc được (Tây Ban Nha, Pháp, Hindi,
 # Ý, Bồ Đào Nha) - 13 giọng ngoài tiếng Anh chỉ ~7 MB và dùng chung bộ tách âm.
 KOKORO_VOICE_PREFIXES = ("af", "am", "bf", "bm", "ef", "em", "ff", "hf", "hm",
@@ -349,6 +354,22 @@ MODELS: Tuple[ModelSpec, ...] = (
         ),
     ),
     ModelSpec(
+        id=KOKORO_ZH_ID,
+        name="Kokoro v1.1-zh (Tiếng Trung · ONNX FP32 · CPU · 24 kHz)",
+        description="100 giọng tiếng Trung phổ thông và 3 giọng tiếng Anh. "
+                    "Tự cài bộ tách âm tiếng Trung khi tải. Không nhân bản giọng.",
+        sources=(RepoFiles(
+            repo=KOKORO_ZH_REPO, revision=KOKORO_ZH_REVISION,
+            patterns=("onnx/model.onnx", "tokenizer.json", "voices/*.bin"),
+            markers=("onnx/model.onnx", "tokenizer.json", "voices/zf_001.bin"),
+        ),),
+        requires=("kokoro_deps",),
+        approx_bytes=393_000_000,
+        precision="fp32",
+        sample_rate=24_000,
+        supports_cloning=False,
+    ),
+    ModelSpec(
         id="VieNeu-TTS-v3-Nano (preview)",
         name="VieNeu-TTS v3 Nano (Thử nghiệm · CPU · 24 kHz)",
         description="Mô hình nhẹ cho CPU, hỗ trợ đọc tiếng Việt và nhân bản giọng, âm thanh 24 kHz.",
@@ -456,10 +477,14 @@ def is_downloaded(spec: ModelSpec) -> bool:
     for src in spec.sources:
         for path in src.marker_paths:
             try:
-                huggingface_hub.hf_hub_download(
+                cached = huggingface_hub.hf_hub_download(
                     src.repo, path, repo_type="model", revision=src.revision,
                     local_files_only=True,
                 )
+                # Các giọng tải song song. Huỷ giữa chừng vẫn có thể đã có giọng đầu.
+                if src.repo == KOKORO_ZH_REPO and path.startswith("voices/"):
+                    if len(list(Path(cached).parent.glob("*.bin"))) < 103:
+                        return False
             except Exception:
                 return False
     return True

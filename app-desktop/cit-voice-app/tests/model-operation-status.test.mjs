@@ -24,7 +24,12 @@ const { outputText } = ts.transpileModule(source, {
 const exports = {};
 runInNewContext(outputText, {
   exports,
-  require: createRequire(import.meta.url),
+  require: (name) => {
+    if (name === "../ui-language") {
+      return { useUiText: () => (text) => text };
+    }
+    return createRequire(import.meta.url)(name);
+  },
 });
 const initial = {
   state: "idle",
@@ -42,8 +47,9 @@ function render(status, props = {}) {
       cancelling: false,
       error: null,
       modelName: "Turbo FP32",
-      onCancel() {},
-      onRetry() {},
+      onCancel: () => undefined,
+      onDismiss: () => undefined,
+      onRetry: () => undefined,
       status: { ...initial, ...status },
       ...props,
     })
@@ -98,4 +104,19 @@ test("Hiện thông báo thành công, lỗi khôi phục từ server và nút t
   assert.match(failure, /role="alert"/);
   assert.match(failure, /Không đủ bộ nhớ/);
   assert.match(failure, /Thử lại/);
+  assert.match(failure, /aria-label="Đóng thông báo lỗi"/);
+});
+
+test("Đóng được lỗi cục bộ dù không thể thử lại", () => {
+  const failure = render({}, { error: "Lỗi kết nối", onRetry: undefined });
+  assert.match(failure, /aria-label="Đóng thông báo lỗi"/);
+  assert.doesNotMatch(failure, /Thử lại/);
+  assert.doesNotMatch(render({ state: "downloading" }), /Đóng thông báo lỗi/);
+});
+
+test("Đóng lỗi huỷ tải vẫn giữ tiến trình tải", () => {
+  const failure = render({ state: "downloading" }, { error: "Không huỷ được" });
+  assert.match(failure, /Đóng thông báo lỗi/);
+  assert.match(failure, /role="progressbar"/);
+  assert.match(failure, /Huỷ tải/);
 });

@@ -13,6 +13,7 @@ import { convertToMp3, synthesizeConversation } from "../api";
 import { downloadBlobAsFile } from "../audio-engine";
 import { LanguageSelect, useModelCaps } from "../model-caps";
 import type { HistoryEntry, VoiceOption } from "../types";
+import { useUiText } from "../ui-language";
 import { groupVoices, voiceOptionLabel } from "../voice-label";
 import { AdvancedGeneration, DEFAULT_TEMPERATURE } from "./AdvancedGeneration";
 
@@ -115,6 +116,8 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
   onAddHistory,
   restoredScript,
 }) => {
+  const tr = useUiText();
+
   const multilingual = useModelCaps().languages.length > 0;
   const samples = multilingual ? SAMPLE_SCRIPTS_FOREIGN : SAMPLE_SCRIPTS;
   const [script, setScript] = useState<string>(SAMPLE_SCRIPTS[0].script);
@@ -201,8 +204,12 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
       const oldId = next[spk];
       if (oldId) {
         const oldName = voiceNamesRef.current[oldId] ?? oldId;
-        replaced[spk] =
-          `Giọng "${oldName}" của ${spk} không còn, đã đổi sang "${assignedVoice.name}".`;
+        replaced[spk] = tr(
+          'Giọng "{0}" của {1} không còn, đã đổi sang "{2}".',
+          oldName,
+          spk,
+          assignedVoice.name
+        );
       }
       next[spk] = assignedVoice.id;
       changed = true;
@@ -216,7 +223,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
     if (Object.keys(replaced).length > 0) {
       setReplacedVoices((prev) => ({ ...prev, ...replaced }));
     }
-  }, [detectedSpeakers, voices]);
+  }, [detectedSpeakers, voices, tr]);
 
   // Người dùng tưởng hội thoại chỉ có 2 người: thêm sẵn một dòng nhân vật mới ở cuối
   // kịch bản và đặt con trỏ vào đó để gõ lời thoại ngay.
@@ -238,7 +245,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
   // Handle Generate Conversation
   const handleGenerate = async () => {
     if (!script.trim()) {
-      setErrorMessage("Vui lòng nhập kịch bản hội thoại!");
+      setErrorMessage(tr("Vui lòng nhập kịch bản hội thoại!"));
       return;
     }
 
@@ -254,7 +261,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
             !voices.some((voice) => voice.id === speakerMapping[speaker])
         )
       ) {
-        throw new Error("Vui lòng chọn giọng hợp lệ cho từng nhân vật.");
+        throw new Error(tr("Vui lòng chọn giọng hợp lệ cho từng nhân vật."));
       }
       const validMapping = Object.fromEntries(
         Object.entries(speakerMapping).filter(([, id]) =>
@@ -281,7 +288,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
         id: `conv_${Date.now()}`,
         text: script,
         voiceId: "multi_speaker",
-        voiceName: `Hội thoại (${detectedSpeakers.join(", ")})`,
+        voiceName: tr("Hội thoại ({0})", detectedSpeakers.join(", ")),
         timestamp: Date.now(),
         durationSeconds: res.durationSeconds,
         audioBlobUrl: url,
@@ -290,7 +297,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
         format: "wav",
       });
     } catch (err: any) {
-      setErrorMessage(err.message || "Lỗi khi tổng hợp hội thoại.");
+      setErrorMessage(err.message || tr("Lỗi khi tổng hợp hội thoại."));
     } finally {
       setIsGenerating(false);
     }
@@ -326,15 +333,19 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
             <div className="flex items-center gap-2">
               <Users className="h-5 w-5 text-brand-500" />
               <h3 className="font-bold text-foreground text-sm">
-                Kịch bản Hội thoại / Podcast
+                {tr("Kịch bản Hội thoại / Podcast")}
               </h3>
             </div>
 
             {/* Character count & detected speakers count */}
             <div className="flex items-center gap-2 font-mono text-muted-foreground text-xs">
-              <span>{detectedSpeakers.length} nhân vật</span>
+              <span>
+                {detectedSpeakers.length} {tr("nhân vật")}
+              </span>
               <span>·</span>
-              <span>{script.length} ký tự</span>
+              <span>
+                {script.length} {tr("ký tự")}
+              </span>
             </div>
           </div>
 
@@ -342,7 +353,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
               <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              Kịch bản mẫu:
+              {tr("Kịch bản mẫu:")}
             </span>
             {samples.map((item) => (
               <button
@@ -352,7 +363,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
                 onClick={() => setScript(item.script)}
                 type="button"
               >
-                {item.title}
+                {tr(item.title)}
               </button>
             ))}
           </div>
@@ -363,9 +374,9 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
               className="w-full flex-1 resize-none rounded-xl border border-border/80 bg-secondary/20 p-3.5 font-sans text-[14px] text-foreground leading-relaxed outline-none focus:border-brand-500"
               disabled={isGenerating}
               onChange={(e) => setScript(e.target.value)}
-              placeholder={
+              placeholder={tr(
                 "Nhập kịch bản đối thoại theo cú pháp:\n[Người 1]: Lời thoại nhân vật 1...\n[Người 2]: Lời thoại nhân vật 2...\n[Người 3]: Lời thoại nhân vật 3...\nThêm bao nhiêu nhân vật cũng được."
-              }
+              )}
               ref={scriptRef}
               value={script}
             />
@@ -373,8 +384,8 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
 
           <div className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
             <span>
-              Mỗi tên mới trong <code>[Tên]:</code> là một nhân vật, không giới
-              hạn số người.
+              {tr("Mỗi tên mới trong")} <code>{tr("[Tên]:")}</code>{" "}
+              {tr("là một nhân vật, không giới hạn số người.")}
             </span>
             <button
               className="flex-shrink-0 rounded-full border border-border/60 bg-secondary/80 px-2.5 py-1 font-medium text-foreground/80 text-xs transition-all hover:bg-secondary hover:text-foreground active:scale-95 disabled:opacity-50"
@@ -382,7 +393,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
               onClick={handleAddSpeaker}
               type="button"
             >
-              + Thêm nhân vật
+              {tr("+ Thêm nhân vật")}
             </button>
           </div>
 
@@ -401,8 +412,8 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
               <Play className="h-4 w-4 fill-white" />
               <span>
                 {isGenerating
-                  ? "Đang xử lý ghép nối các đoạn..."
-                  : "Tạo Audio Hội thoại / Podcast"}
+                  ? tr("Đang xử lý ghép nối các đoạn...")
+                  : tr("Tạo Audio Hội thoại / Podcast")}
               </span>
             </button>
           </div>
@@ -411,7 +422,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
           {errorMessage && (
             <div className="flex items-center gap-2 rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-rose-600 text-xs dark:text-rose-400">
               <AlertCircle className="h-4 w-4 flex-shrink-0" />
-              <span>{errorMessage}</span>
+              <span>{tr(errorMessage)}</span>
             </div>
           )}
         </div>
@@ -425,11 +436,11 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
             <div className="flex items-center gap-2">
               <Sliders className="h-4 w-4 text-brand-500" />
               <h3 className="font-bold text-foreground text-sm">
-                Phân bổ Giọng đọc Nhân vật
+                {tr("Phân bổ Giọng đọc Nhân vật")}
               </h3>
             </div>
             <span className="text-muted-foreground text-xs">
-              {detectedSpeakers.length} nhân vật
+              {detectedSpeakers.length} {tr("nhân vật")}
             </span>
           </div>
 
@@ -445,7 +456,9 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
                   .map((spk) => (
                     <p key={spk}>{replacedVoices[spk]}</p>
                   ))}
-                <p className="font-medium">Kiểm tra lại trước khi tạo.</p>
+                <p className="font-medium">
+                  {tr("Kiểm tra lại trước khi tạo.")}
+                </p>
               </div>
             </div>
           )}
@@ -454,8 +467,8 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
           <div className="max-h-[220px] space-y-2.5 overflow-y-auto pr-1">
             {detectedSpeakers.length === 0 ? (
               <div className="rounded-xl border border-border border-dashed bg-secondary/30 p-4 text-center text-muted-foreground text-xs">
-                Chưa nhận diện được nhân vật. Hãy viết kịch bản dạng{" "}
-                <code>[Tên]: Lời thoại</code>.
+                {tr("Chưa nhận diện được nhân vật. Hãy viết kịch bản dạng")}{" "}
+                <code>{tr("[Tên]: Lời thoại")}</code>.
               </div>
             ) : (
               detectedSpeakers.map((spk, idx) => {
@@ -498,10 +511,10 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
                       value={currentVoiceId}
                     >
                       {groupVoices(voices).map((g) => (
-                        <optgroup key={g.label} label={g.label}>
+                        <optgroup key={g.label} label={tr(g.label)}>
                           {g.voices.map((v) => (
                             <option key={v.id} value={v.id}>
-                              {voiceOptionLabel(v)}
+                              {voiceOptionLabel(v, tr)}
                             </option>
                           ))}
                         </optgroup>
@@ -519,7 +532,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
             {/* Silence interval between dialogue turns */}
             <div>
               <div className="mb-1 flex justify-between font-medium text-foreground text-xs">
-                <span>Khoảng nghỉ giữa các câu (Pause):</span>
+                <span>{tr("Khoảng nghỉ giữa các câu (Pause):")}</span>
                 <span className="font-bold font-mono text-brand-600 dark:text-brand-400">
                   {silenceDuration.toFixed(2)}s
                 </span>
@@ -536,9 +549,9 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
                 value={silenceDuration}
               />
               <div className="mt-0.5 flex justify-between text-[12px] text-muted-foreground">
-                <span>0.1s (Nhanh)</span>
-                <span>0.4s (Tự nhiên)</span>
-                <span>1.5s (Chậm)</span>
+                <span>{tr("0.1s (Nhanh)")}</span>
+                <span>{tr("0.4s (Tự nhiên)")}</span>
+                <span>{tr("1.5s (Chậm)")}</span>
               </div>
             </div>
 
@@ -546,7 +559,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
             <div className="pt-1">
               <div>
                 <div className="mb-1 flex justify-between text-[12px] text-muted-foreground">
-                  <span>Tốc độ:</span>
+                  <span>{tr("Tốc độ:")}</span>
                   <span className="font-bold font-mono text-foreground">
                     {speed.toFixed(2)}x
                   </span>
@@ -578,12 +591,13 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-brand-500" />
                 <h4 className="font-bold text-foreground text-xs">
-                  Podcast hoàn tất
+                  {tr("Podcast hoàn tất")}
                 </h4>
               </div>
               <span className="font-mono text-[12px] text-muted-foreground">
-                {turnsCount} lượt thoại · Xong trong {elapsedSec?.toFixed(1)}s ·{" "}
-                {genDuration?.toFixed(1)}s audio
+                {turnsCount} {tr("lượt thoại · Xong trong")}{" "}
+                {elapsedSec?.toFixed(1)}s · {genDuration?.toFixed(1)}
+                {tr("s audio")}
               </span>
             </div>
 
@@ -603,7 +617,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
                 type="button"
               >
                 <Download className="h-3.5 w-3.5 text-brand-500" />
-                <span>Tải WAV</span>
+                <span>{tr("Tải WAV")}</span>
               </button>
               <button
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-secondary px-3 py-2 font-medium text-foreground text-xs shadow-sm transition-colors hover:bg-secondary/80"
@@ -611,7 +625,7 @@ export const ConversationTab: React.FC<ConversationTabProps> = ({
                 type="button"
               >
                 <Download className="h-3.5 w-3.5 text-cyan-500" />
-                <span>Tải MP3</span>
+                <span>{tr("Tải MP3")}</span>
               </button>
             </div>
           </div>

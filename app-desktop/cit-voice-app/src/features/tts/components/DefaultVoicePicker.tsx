@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import type { VoiceOption } from "../types";
+import { useUiText } from "../ui-language";
 import { voiceDetail } from "../voice-label";
 
 interface DefaultVoicePickerProps {
@@ -22,6 +23,8 @@ export function DefaultVoicePicker({
   value,
   voices,
 }: DefaultVoicePickerProps) {
+  const tr = useUiText();
+
   const name = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const current = voices.some((voice) => voice.id === value) ? value : "";
@@ -36,9 +39,11 @@ export function DefaultVoicePicker({
 
   return (
     <fieldset className="space-y-3">
-      <legend className="settings-card-title">Giọng mở sẵn</legend>
+      <legend className="settings-card-title">{tr("Giọng mở sẵn")}</legend>
       <p className="settings-help">
-        Bạn vẫn đổi được giọng khác khi đọc, lần mở sau lại về giọng này.
+        {tr(
+          "Bạn vẫn đổi được giọng khác khi đọc, lần mở sau lại về giọng này."
+        )}
       </p>
       <div
         className="relative max-h-64 overflow-y-auto rounded-xl border border-border p-1"
@@ -53,7 +58,7 @@ export function DefaultVoicePicker({
             type="radio"
           />
           <span className="font-medium text-sm">
-            Giọng mặc định của mô hình
+            {tr("Giọng mặc định của mô hình")}
           </span>
         </label>
         {voices.map((voice) => (
@@ -70,7 +75,7 @@ export function DefaultVoicePicker({
                 {voice.name}
               </span>
               <span className="block truncate text-muted-foreground text-xs">
-                {voiceDetail(voice)}
+                {voiceDetail(voice, tr)}
               </span>
             </span>
           </label>

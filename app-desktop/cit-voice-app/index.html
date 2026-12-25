@@ -157,10 +157,20 @@
     <div id="root"></div>
     <script>
     "use strict";
+    const english = localStorage.getItem("cit_voice_ui_language") === "en";
+    if (english) {
+      document.documentElement.lang = "en";
+      document.querySelector(".bootstrap-subtitle").textContent =
+        "Preparing your voice studio";
+      document.querySelector(".bootstrap-status").textContent =
+        "Opening the interface...";
+      document.getElementById("bootstrap-retry").textContent = "Reload";
+    }
     setTimeout(() => {
       if (document.getElementById("bootstrap-screen")) {
-        document.querySelector(".bootstrap-status").textContent =
-          "Giao diện khởi động lâu hơn dự kiến. Bạn có thể thử tải lại.";
+        document.querySelector(".bootstrap-status").textContent = english
+          ? "Startup is taking longer than expected. Try reloading."
+          : "Giao diện khởi động lâu hơn dự kiến. Bạn có thể thử tải lại.";
         document.getElementById("bootstrap-retry").hidden = false;
       }
     }, 15_000);

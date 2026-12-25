@@ -159,8 +159,10 @@ export interface UiPrefs {
   autoPlayOnGenerate?: boolean;
   defaultVoiceId?: string;
   playbackSpeed?: number;
+  sentencePauseMs?: number;
   silenceDuration?: number;
   theme?: "light" | "dark";
+  uiLanguage?: "vi" | "en";
 }
 
 export function fetchUiPrefs(
@@ -301,6 +303,7 @@ export async function synthesizeSpeech(
     voiceId?: string;
     speed?: number;
     temperature?: number;
+    sentencePauseMs?: number;
     silenceDuration?: number;
     format?: "wav" | "mp3";
     /** false khi text đã thay sẵn theo từ điển phát âm (nút "Nghe thử"). */
@@ -319,6 +322,7 @@ export async function synthesizeSpeech(
       speed: params.speed || 1.0,
       temperature: params.temperature ?? 0.8,
       silence_duration: params.silenceDuration ?? 0.2,
+      sentence_pause_ms: params.sentencePauseMs || undefined,
       format: params.format || "wav",
       use_pronunciation_dict: params.usePronunciationDict ?? true,
     }),
@@ -662,6 +666,7 @@ export async function synthesizeSpeechWithSubtitles(
     voiceId?: string;
     speed?: number;
     temperature?: number;
+    sentencePauseMs?: number;
     format?: "wav" | "mp3";
   },
   signal?: AbortSignal
@@ -677,6 +682,7 @@ export async function synthesizeSpeechWithSubtitles(
         language: requestLanguage,
         speed: params.speed || 1.0,
         temperature: params.temperature ?? 0.8,
+        sentence_pause_ms: params.sentencePauseMs || undefined,
         format: params.format || "wav",
       }),
       signal,
@@ -727,6 +733,7 @@ export async function generateToHistory(
     voiceName?: string;
     speed?: number;
     temperature?: number;
+    sentencePauseMs?: number;
     silenceDuration?: number;
     subtitles?: boolean;
     seed?: number;
@@ -744,6 +751,7 @@ export async function generateToHistory(
       speed: params.speed || 1.0,
       temperature: params.temperature ?? 0.8,
       silence_duration: params.silenceDuration ?? 0.2,
+      sentence_pause_ms: params.sentencePauseMs || undefined,
       subtitles: params.subtitles ?? false,
       mode: "tts",
       seed: params.seed ?? null,

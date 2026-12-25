@@ -20,6 +20,7 @@ import {
   srtBlob,
 } from "../history";
 import type { HistoryEntry } from "../types";
+import { useUiText } from "../ui-language";
 
 interface HistoryListProps {
   items: HistoryEntry[];
@@ -45,13 +46,17 @@ export const HistoryList: React.FC<HistoryListProps> = ({
   onDeleteItem,
   onClearAll,
 }) => {
+  const tr = useUiText();
+
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center space-y-2 rounded-2xl border border-border/80 border-dashed bg-card/50 p-8 text-muted-foreground text-xs">
         <History className="h-6 w-6 stroke-1 text-muted-foreground/60" />
-        <span>Chưa có bản nào được tạo</span>
+        <span>{tr("Chưa có bản nào được tạo")}</span>
         <span className="text-[12px] text-muted-foreground/60">
-          Các bản audio bạn tạo được lưu trên máy, vẫn còn khi mở lại ứng dụng
+          {tr(
+            "Các bản audio bạn tạo được lưu trên máy, vẫn còn khi mở lại ứng dụng"
+          )}
         </span>
       </div>
     );
@@ -64,7 +69,8 @@ export const HistoryList: React.FC<HistoryListProps> = ({
         <div className="flex items-center gap-2">
           <History className="h-4 w-4 text-brand-500" />
           <h3 className="font-bold text-muted-foreground text-xs uppercase tracking-wider">
-            Bản đã tạo ({items.length})
+            {tr("Bản đã tạo (")}
+            {items.length})
           </h3>
         </div>
         <button
@@ -73,7 +79,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
           type="button"
         >
           <Trash2 className="h-3 w-3" />
-          <span>Xóa hết</span>
+          <span>{tr("Xóa hết")}</span>
         </button>
       </div>
 
@@ -104,12 +110,12 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                     s
                   </span>
                   <span className="text-[12px] text-muted-foreground/60">
-                    {new Date(item.timestamp).toLocaleString("vi-VN")}
+                    {new Date(item.timestamp).toLocaleString(tr("vi-VN"))}
                   </span>
                   {isItemPlaying && (
                     <span className="flex animate-pulse items-center gap-1 font-bold text-[12px] text-brand-600 dark:text-brand-400">
                       <Volume2 className="h-3 w-3" />
-                      <span>Đang phát...</span>
+                      <span>{tr("Đang phát...")}</span>
                     </span>
                   )}
                 </div>
@@ -128,7 +134,9 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                       : "bg-brand-500/10 text-brand-600 hover:bg-brand-500 hover:text-white"
                   }`}
                   onClick={() => onPlayItem(item)}
-                  title={isItemPlaying ? "Tạm dừng" : "Nghe lại trực tiếp"}
+                  title={
+                    isItemPlaying ? tr("Tạm dừng") : tr("Nghe lại trực tiếp")
+                  }
                   type="button"
                 >
                   {isItemPlaying ? (
@@ -142,7 +150,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                 <button
                   className="cursor-pointer rounded-lg p-2 text-muted-foreground transition-all hover:bg-secondary hover:text-foreground"
                   onClick={() => onRestoreText(item)}
-                  title="Đưa lại vào khung soạn thảo"
+                  title={tr("Đưa lại vào khung soạn thảo")}
                   type="button"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -163,7 +171,10 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                           )
                           .catch((e) => console.warn("[History]", e))
                   }
-                  title={`Tải file ${(item.format ?? "wav").toUpperCase()}`}
+                  title={tr(
+                    "Tải file {0}",
+                    (item.format ?? "wav").toUpperCase()
+                  )}
                   type="button"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -173,7 +184,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                   <button
                     className="cursor-pointer rounded-lg p-2 text-muted-foreground transition-all hover:bg-amber-500/10 hover:text-amber-600"
                     onClick={() => onRevealItem(item)}
-                    title="Mở thư mục chứa file"
+                    title={tr("Mở thư mục chứa file")}
                     type="button"
                   >
                     <FolderOpen className="h-3.5 w-3.5" />
@@ -193,7 +204,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                         }
                       })
                     }
-                    title="Tải phụ đề .srt"
+                    title={tr("Tải phụ đề .srt")}
                     type="button"
                   >
                     <Captions className="h-3.5 w-3.5" />
@@ -204,7 +215,7 @@ export const HistoryList: React.FC<HistoryListProps> = ({
                 <button
                   className="cursor-pointer rounded-lg p-2 text-muted-foreground opacity-80 transition-all hover:bg-rose-500/10 hover:text-rose-500 group-hover:opacity-100"
                   onClick={() => onDeleteItem(item.id)}
-                  title="Xóa mục này"
+                  title={tr("Xóa mục này")}
                   type="button"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

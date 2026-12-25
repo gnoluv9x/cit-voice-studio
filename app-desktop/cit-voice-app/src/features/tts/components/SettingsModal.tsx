@@ -5,6 +5,7 @@ import {
   Cpu,
   ExternalLink,
   FolderOpen,
+  Globe,
   Layers,
   Mic,
   Plug,
@@ -19,6 +20,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { AppUpdateInfo } from "../api";
 import { checkServerHealth, fetchServerPort, saveServerPort } from "../api";
 import type { AppSettings, VoiceOption } from "../types";
+import { useUiText } from "../ui-language";
+import { type UiLanguage, uiLanguage } from "../ui-text";
 import { UpdateCheckToggle } from "./AppUpdate";
 import { DefaultVoicePicker } from "./DefaultVoicePicker";
 import { GpuMemoryPanel } from "./GpuMemoryPanel";
@@ -26,6 +29,7 @@ import { ModelManager } from "./ModelManager";
 import { RemoteAccessPanel } from "./RemoteAccessPanel";
 import { RestartNotice, useAppRestart } from "./RestartNotice";
 import { SaveSettingsPanel } from "./SaveSettingsPanel";
+import { SentencePauseSelect } from "./SentencePauseSelect";
 
 const TRAILING_SLASH = /\/$/;
 
@@ -76,7 +80,7 @@ const SETTINGS_SECTIONS = [
     id: "voice",
     label: "Giọng đọc",
     icon: Mic,
-    description: "Giọng đọc được chọn sẵn khi mở ứng dụng.",
+    description: "Chọn giọng mặc định và thời gian nghỉ giữa các câu.",
   },
   {
     id: "files",
@@ -143,7 +147,9 @@ function handleDialogKey(
 interface SettingsModalProps {
   initialSection?: "models";
   isOpen: boolean;
+  locale: UiLanguage;
   onClose: () => void;
+  onLanguageChange: (language: UiLanguage) => void;
   onModelSwitched?: (modelName: string) => void;
   onSaveSettings: (settings: AppSettings) => void;
   /** Kết quả kiểm tra phiên bản sau khi bật tự kiểm tra cập nhật. */
@@ -153,6 +159,8 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
+  locale,
+  onLanguageChange,
   isOpen,
   initialSection,
   onClose,
@@ -162,6 +170,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUpdateChecked,
   voices,
 }) => {
+  const tr = useUiText();
+
   const titleId = useId();
   const urlId = useId();
   const portId = useId();
@@ -256,18 +266,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       port < 1 ||
       port > 65_535
     ) {
-      setPortMessage("Nhập số cổng từ 1 đến 65535.");
+      setPortMessage(tr("Nhập số cổng từ 1 đến 65535."));
       return;
     }
     setPortSaving(true);
-    setPortMessage("Đang lưu cổng server...");
+    setPortMessage(tr("Đang lưu cổng server..."));
     try {
       const result = await saveServerPort(settings.apiUrl, port);
       setActivePort(result.active_port);
       if (result.port === result.active_port) {
         setPendingPort(null);
         setPortMessage(
-          `✓ Đã lưu. Cổng ${result.port} đang chạy sẵn, không cần khởi động lại.`
+          tr(
+            "✓ Đã lưu. Cổng {0} đang chạy sẵn, không cần khởi động lại.",
+            result.port
+          )
         );
         return;
       }
@@ -278,7 +291,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     } catch {
       setPortMessage(
-        "Không lưu được cổng server. Kiểm tra kết nối và thử lại."
+        tr("Không lưu được cổng server. Kiểm tra kết nối và thử lại.")
       );
     } finally {
       setPortSaving(false);
@@ -298,8 +311,8 @@ req = urllib.request.Request(
     "${apiUrl.replace(/\/$/, "")}/api/tts/generate",
     data=body,
     headers={"Content-Type": "application/json"},
-    # Gọi từ máy khác: đổi 127.0.0.1 thành IP máy này và thêm
-    # "X-API-Key": "<khoá trong Cài đặt>" vào headers.
+    # ${tr("Gọi từ máy khác: đổi 127.0.0.1 thành IP máy này và thêm")}
+    # ${tr('"X-API-Key": "<khoá trong Cài đặt>" vào headers.')}
 )
 with urllib.request.urlopen(req) as r:
     open("giong-noi.wav", "wb").write(r.read())`;
@@ -316,34 +329,44 @@ with urllib.request.urlopen(req) as r:
 
   const handleTestConnection = async () => {
     setTestStatus("testing");
-    setTestMessage("Đang kiểm tra kết nối...");
+    setTestMessage(tr("Đang kiểm tra kết nối..."));
     try {
       const res = await checkServerHealth(apiUrl.trim());
       if (res.status === "loading") {
         setTestStatus("success");
         setTestMessage(
-          `Đã kết nối tới dịch vụ. ${res.message || "Mô hình đang nạp, vui lòng chờ."}`
+          tr(
+            "Đã kết nối tới dịch vụ. {0}",
+            res.message || tr("Mô hình đang nạp, vui lòng chờ.")
+          )
         );
         return;
       }
       if (res.status === "error") {
         setTestStatus("error");
         setTestMessage(
-          `Đã kết nối tới dịch vụ, nhưng mô hình gặp lỗi: ${res.message || "Không nạp được mô hình."}`
+          tr(
+            "Đã kết nối tới dịch vụ, nhưng mô hình gặp lỗi: {0}",
+            res.message || tr("Không nạp được mô hình.")
+          )
         );
         return;
       }
       if (res.status !== "ok") {
-        throw new Error("Máy chủ trả về trạng thái không hợp lệ.");
+        throw new Error(tr("Máy chủ trả về trạng thái không hợp lệ."));
       }
       setTestStatus("success");
       setTestMessage(
-        `Kết nối thành công! Server: ${res.engine} (Tần số: ${res.sample_rate / 1000} kHz)`
+        tr(
+          "Kết nối thành công! Server: {0} (Tần số: {1} kHz)",
+          tr(res.engine),
+          res.sample_rate / 1000
+        )
       );
     } catch (e) {
       setTestStatus("error");
       setTestMessage(
-        `Lỗi kết nối: ${e instanceof Error ? e.message : String(e)}`
+        tr("Lỗi kết nối: {0}", e instanceof Error ? e.message : String(e))
       );
     }
   };
@@ -376,12 +399,12 @@ with urllib.request.urlopen(req) as r:
               <Settings2 size={22} />
             </span>
             <div>
-              <h2 id={titleId}>Cài đặt</h2>
-              <p>CIT Voice Studio · Tuỳ chỉnh không gian làm việc</p>
+              <h2 id={titleId}>{tr("Cài đặt")}</h2>
+              <p>{tr("CIT Voice Studio · Tuỳ chỉnh không gian làm việc")}</p>
             </div>
           </div>
           <button
-            aria-label="Đóng cài đặt"
+            aria-label={tr("Đóng cài đặt")}
             className="studio-icon-button"
             onClick={onClose}
             ref={closeRef}
@@ -391,8 +414,10 @@ with urllib.request.urlopen(req) as r:
           </button>
         </header>
         <div className="settings-body">
-          <nav aria-label="Danh mục cài đặt" className="settings-nav">
-            <span className="settings-nav-label">Tuỳ chỉnh ứng dụng</span>
+          <nav aria-label={tr("Danh mục cài đặt")} className="settings-nav">
+            <span className="settings-nav-label">
+              {tr("Tuỳ chỉnh ứng dụng")}
+            </span>
             {SETTINGS_SECTIONS.map((item) => (
               <button
                 aria-current={section === item.id ? "page" : undefined}
@@ -401,14 +426,14 @@ with urllib.request.urlopen(req) as r:
                 type="button"
               >
                 <item.icon aria-hidden="true" size={18} />
-                <span>{item.label}</span>
+                <span>{tr(item.label)}</span>
               </button>
             ))}
           </nav>
           <div className="settings-content" ref={contentRef}>
             <div className="settings-section-title">
-              <h3>{currentSection.label}</h3>
-              <p>{currentSection.description}</p>
+              <h3>{tr(currentSection.label)}</h3>
+              <p>{tr(currentSection.description)}</p>
             </div>
             <div className="settings-section" hidden={section !== "models"}>
               <ModelManager
@@ -429,6 +454,14 @@ with urllib.request.urlopen(req) as r:
             </div>
             <div className="settings-section" hidden={section !== "voice"}>
               <div className="settings-card">
+                <SentencePauseSelect
+                  onChange={(sentencePauseMs) =>
+                    onSaveSettings({ ...settings, sentencePauseMs })
+                  }
+                  value={settings.sentencePauseMs ?? 0}
+                />
+              </div>
+              <div className="settings-card">
                 <DefaultVoicePicker
                   active={isOpen && section === "voice"}
                   onChange={(defaultVoiceId) =>
@@ -445,10 +478,10 @@ with urllib.request.urlopen(req) as r:
               {showServiceUrl && (
                 <div className="settings-card space-y-3">
                   <label className="settings-card-title" htmlFor={urlId}>
-                    Địa chỉ dịch vụ giọng nói
+                    {tr("Địa chỉ dịch vụ giọng nói")}
                   </label>
                   <p className="settings-help">
-                    Giữ địa chỉ mặc định nếu dịch vụ chạy trên máy này.
+                    {tr("Giữ địa chỉ mặc định nếu dịch vụ chạy trên máy này.")}
                   </p>
                   <div className="settings-field-row">
                     <input
@@ -471,10 +504,10 @@ with urllib.request.urlopen(req) as r:
                       {testStatus === "testing" ? (
                         <>
                           <RefreshCw className="h-3.5 w-3.5 animate-spin text-amber-500" />
-                          <span>Đang kiểm tra...</span>
+                          <span>{tr("Đang kiểm tra...")}</span>
                         </>
                       ) : (
-                        <span>Kiểm tra</span>
+                        <span>{tr("Kiểm tra")}</span>
                       )}
                     </button>
                     <button
@@ -483,7 +516,7 @@ with urllib.request.urlopen(req) as r:
                       onClick={handleSaveUrl}
                       type="button"
                     >
-                      Lưu
+                      {tr("Lưu")}
                     </button>
                   </div>
                   {testStatus !== "idle" && (
@@ -511,12 +544,14 @@ with urllib.request.urlopen(req) as r:
 
               <div className="settings-card space-y-3">
                 <label className="settings-card-title" htmlFor={portId}>
-                  Cổng khi khởi động ứng dụng
+                  {tr("Cổng khi khởi động ứng dụng")}
                 </label>
                 <p className="settings-help">
-                  Mặc định 8001
-                  {activePort === null ? "" : ` · Đang chạy: ${activePort}`}.
-                  Nếu cổng bận, app chọn cổng trống tiếp theo.
+                  {tr("Mặc định 8001")}
+                  {activePort === null
+                    ? ""
+                    : tr(" · Đang chạy: {0}", activePort)}
+                  {tr(". Nếu cổng bận, app chọn cổng trống tiếp theo.")}
                 </p>
                 <div className="settings-field-row">
                   <input
@@ -536,7 +571,7 @@ with urllib.request.urlopen(req) as r:
                     onClick={() => setServerPort("8001")}
                     type="button"
                   >
-                    Mặc định 8001
+                    {tr("Mặc định 8001")}
                   </button>
                   <button
                     className="studio-primary rounded-xl bg-brand-600 px-3 py-2 text-white disabled:opacity-50"
@@ -544,7 +579,7 @@ with urllib.request.urlopen(req) as r:
                     onClick={() => handleSavePort()}
                     type="button"
                   >
-                    {portSaving ? "Đang lưu..." : "Lưu cổng"}
+                    {portSaving ? tr("Đang lưu...") : tr("Lưu cổng")}
                   </button>
                 </div>
                 {appRestart.supported && (
@@ -554,7 +589,7 @@ with urllib.request.urlopen(req) as r:
                     onClick={() => handleSavePort(true)}
                     type="button"
                   >
-                    Lưu &amp; khởi động lại
+                    {tr("Lưu & khởi động lại")}
                   </button>
                 )}
                 {appRestart.restarting ? (
@@ -563,18 +598,19 @@ with urllib.request.urlopen(req) as r:
                     className="font-medium text-amber-700 dark:text-amber-300"
                     role="status"
                   >
-                    Đang khởi động lại… cửa sổ sẽ đóng rồi tự mở lại sau vài
-                    giây.
+                    {tr(
+                      "Đang khởi động lại… cửa sổ sẽ đóng rồi tự mở lại sau vài giây."
+                    )}
                   </p>
                 ) : pendingPort === null ? null : (
                   <RestartNotice
                     apiUrl={settings.apiUrl}
-                    message={`Đã lưu cổng ${pendingPort}.`}
+                    message={tr("Đã lưu cổng {0}.", pendingPort)}
                   />
                 )}
                 {appRestart.error && (
                   <p className="text-rose-600 dark:text-rose-400" role="alert">
-                    {appRestart.error}
+                    {tr(appRestart.error)}
                   </p>
                 )}
                 {portMessage && (
@@ -583,7 +619,7 @@ with urllib.request.urlopen(req) as r:
                     className="text-muted-foreground"
                     role="status"
                   >
-                    {portMessage}
+                    {tr(portMessage)}
                   </p>
                 )}
               </div>
@@ -605,23 +641,25 @@ with urllib.request.urlopen(req) as r:
               <div className="settings-card space-y-3">
                 <h4 className="settings-card-title">
                   <Cpu size={16} />
-                  Thông tin âm thanh
+                  {tr("Thông tin âm thanh")}
                 </h4>
                 <dl className="settings-facts">
                   <div>
-                    <dt>Tần số mẫu</dt>
-                    <dd>{settings.sampleRate.toLocaleString("vi-VN")} Hz</dd>
+                    <dt>{tr("Tần số mẫu")}</dt>
+                    <dd>
+                      {settings.sampleRate.toLocaleString(tr("vi-VN"))} Hz
+                    </dd>
                   </div>
                   <div>
-                    <dt>Nhân bản giọng</dt>
-                    <dd>Đọc câu đồng ý qua micro</dd>
+                    <dt>{tr("Nhân bản giọng")}</dt>
+                    <dd>{tr("Đọc câu đồng ý qua micro")}</dd>
                   </div>
                   <div>
-                    <dt>Hội thoại</dt>
-                    <dd>Nhiều người nói</dd>
+                    <dt>{tr("Hội thoại")}</dt>
+                    <dd>{tr("Nhiều người nói")}</dd>
                   </div>
                   <div>
-                    <dt>Định dạng xuất</dt>
+                    <dt>{tr("Định dạng xuất")}</dt>
                     <dd>WAV, MP3</dd>
                   </div>
                 </dl>
@@ -633,10 +671,12 @@ with urllib.request.urlopen(req) as r:
                 <div className="settings-docs-text">
                   <h4 className="settings-card-title">
                     <BookOpen size={16} />
-                    Tài liệu API
+                    {tr("Tài liệu API")}
                   </h4>
                   <p className="settings-help">
-                    Mô tả đầy đủ tham số và thử gọi trực tiếp trên trình duyệt.
+                    {tr(
+                      "Mô tả đầy đủ tham số và thử gọi trực tiếp trên trình duyệt."
+                    )}
                   </p>
                 </div>
                 <div className="settings-docs-actions">
@@ -646,7 +686,7 @@ with urllib.request.urlopen(req) as r:
                     rel="noreferrer"
                     target="_blank"
                   >
-                    Mở tài liệu (Swagger)
+                    {tr("Mở tài liệu (Swagger)")}
                     <ExternalLink size={14} />
                   </a>
                   <a
@@ -654,9 +694,11 @@ with urllib.request.urlopen(req) as r:
                     href={`${apiBase}/cit-voice-studio.md`}
                     rel="noreferrer"
                     target="_blank"
-                    title="Tài liệu Markdown để đưa cho AI Agent (ChatGPT, Claude…)"
+                    title={tr(
+                      "Tài liệu Markdown để đưa cho AI Agent (ChatGPT, Claude…)"
+                    )}
                   >
-                    Bản cho AI Agent (.md)
+                    {tr("Bản cho AI Agent (.md)")}
                     <ExternalLink size={14} />
                   </a>
                 </div>
@@ -664,19 +706,21 @@ with urllib.request.urlopen(req) as r:
               <div className="settings-card">
                 <div className="space-y-4">
                   <p className="settings-help">
-                    Khi ứng dụng đang chạy, nó mở sẵn một máy chủ API. Phần mềm
-                    khác{" "}
+                    {tr(
+                      "Khi ứng dụng đang chạy, nó mở sẵn một máy chủ API. Phần mềm khác"
+                    )}{" "}
                     <strong className="text-foreground">
-                      trên cùng máy này
+                      {tr("trên cùng máy này")}
                     </strong>{" "}
-                    có thể gọi vào để tạo giọng nói, không cần khoá. Máy khác
-                    trong mạng LAN: bật{" "}
+                    {tr(
+                      "có thể gọi vào để tạo giọng nói, không cần khoá. Máy khác trong mạng LAN: bật"
+                    )}{" "}
                     <strong className="text-foreground">
-                      Cho máy khác truy cập API
+                      {tr("Cho máy khác truy cập API")}
                     </strong>{" "}
-                    trong mục Mạng LAN, đổi{" "}
-                    <code className="font-mono">127.0.0.1</code> thành IP máy
-                    này và gửi kèm header{" "}
+                    {tr("trong mục Mạng LAN, đổi")}{" "}
+                    <code className="font-mono">127.0.0.1</code>{" "}
+                    {tr("thành IP máy này và gửi kèm header")}{" "}
                     <code className="font-mono">X-API-Key</code>.
                   </p>
 
@@ -684,9 +728,9 @@ with urllib.request.urlopen(req) as r:
                     <table className="w-full">
                       <thead>
                         <tr>
-                          <th scope="col">Phương thức</th>
-                          <th scope="col">Đường dẫn</th>
-                          <th scope="col">Chức năng</th>
+                          <th scope="col">{tr("Phương thức")}</th>
+                          <th scope="col">{tr("Đường dẫn")}</th>
+                          <th scope="col">{tr("Chức năng")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -701,7 +745,7 @@ with urllib.request.urlopen(req) as r:
                               </span>
                             </td>
                             <td className="font-mono">{e.path}</td>
-                            <td>{e.desc}</td>
+                            <td>{tr(e.desc)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -711,7 +755,7 @@ with urllib.request.urlopen(req) as r:
                   <div>
                     <div className="mb-1 flex items-center justify-between">
                       <h4 className="settings-card-title">
-                        Ví dụ tạo giọng nói
+                        {tr("Ví dụ tạo giọng nói")}
                       </h4>
                       <button
                         className="flex items-center gap-1 rounded-md border border-border/60 bg-secondary px-2 py-1 font-medium transition-colors hover:bg-secondary/80"
@@ -721,10 +765,12 @@ with urllib.request.urlopen(req) as r:
                         {copiedExample ? (
                           <>
                             <CheckCircle2 className="h-3 w-3 text-brand-500" />
-                            <span className="text-brand-500">Đã chép</span>
+                            <span className="text-brand-500">
+                              {tr("Đã chép")}
+                            </span>
                           </>
                         ) : (
-                          <span>Sao chép</span>
+                          <span>{tr("Sao chép")}</span>
                         )}
                       </button>
                     </div>
@@ -737,14 +783,30 @@ with urllib.request.urlopen(req) as r:
             </div>
           </div>
         </div>
-        {/* Mọi thay đổi đã lưu tại chỗ, chân hộp thoại chỉ còn nút Đóng. */}
         <div className="settings-footer">
+          <label className="settings-language">
+            <Globe aria-hidden="true" size={17} />
+            <span>{tr("Ngôn ngữ giao diện")}</span>
+            <select
+              onChange={(event) =>
+                onLanguageChange(uiLanguage(event.target.value))
+              }
+              value={locale}
+            >
+              <option lang="vi" value="vi">
+                Tiếng Việt
+              </option>
+              <option lang="en" value="en">
+                English
+              </option>
+            </select>
+          </label>
           <button
             className="ml-auto rounded-xl border border-border px-4 py-1.5 text-muted-foreground transition-all hover:bg-secondary hover:text-foreground"
             onClick={onClose}
             type="button"
           >
-            Đóng
+            {tr("Đóng")}
           </button>
         </div>
       </div>

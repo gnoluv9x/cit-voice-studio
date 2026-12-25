@@ -1,6 +1,7 @@
 import { Laugh, Megaphone, Pause, Sparkles, Wind } from "lucide-react";
 import type React from "react";
 import { useModelCaps } from "../model-caps";
+import { useUiText } from "../ui-language";
 
 interface EmotionBarProps {
   disabled?: boolean;
@@ -50,6 +51,8 @@ export const EmotionBar: React.FC<EmotionBarProps> = ({
   onInsertTag,
   disabled,
 }) => {
+  const tr = useUiText();
+
   // Mo hinh doc nhieu ngon ngu (Supertonic) dung the rieng <laugh> <breath> <sigh>.
   const { languages, supportsEmotions } = useModelCaps();
   const multilingual = languages.length > 0;
@@ -65,7 +68,7 @@ export const EmotionBar: React.FC<EmotionBarProps> = ({
           aria-hidden="true"
           className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400"
         />
-        <span>Cảm xúc:</span>
+        <span>{tr("Cảm xúc:")}</span>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {emotions.map((item) => (
@@ -76,11 +79,11 @@ export const EmotionBar: React.FC<EmotionBarProps> = ({
             disabled={disabled}
             key={item.tag}
             onClick={() => onInsertTag(item.tag)}
-            title={`Chèn thẻ cảm xúc ${item.tag}`}
+            title={tr("Chèn thẻ cảm xúc {0}", item.tag)}
             type="button"
           >
             <item.icon aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>{item.label}</span>
+            <span>{tr(item.label)}</span>
             <code className="ml-0.5 font-mono text-[12px] opacity-75 sm:text-[12px]">
               {item.tag}
             </code>
@@ -92,11 +95,13 @@ export const EmotionBar: React.FC<EmotionBarProps> = ({
           className={`inline-flex select-none items-center gap-1.5 rounded-md border border-slate-500/45 bg-slate-500/15 px-2.5 py-1 font-semibold text-slate-600 text-xs shadow-xs transition-all hover:border-slate-500/70 hover:bg-slate-500/25 active:scale-95 sm:text-[13px] dark:text-slate-300 ${disabled ? "cursor-not-allowed opacity-40" : "cursor-pointer"}`}
           disabled={disabled}
           onClick={() => onInsertTag(PAUSE_TAG)}
-          title="Chèn khoảng nghỉ. Sửa số giây trong thẻ: [nghỉ 2s], [nghỉ 0.5s], [nghỉ 500ms] - tối đa 10 giây."
+          title={tr(
+            "Chèn khoảng nghỉ. Sửa số giây trong thẻ: [nghỉ 2s], [nghỉ 0.5s], [nghỉ 500ms] - tối đa 10 giây."
+          )}
           type="button"
         >
           <Pause className="h-3.5 w-3.5" />
-          <span>Khoảng nghỉ</span>
+          <span>{tr("Khoảng nghỉ")}</span>
           <code className="ml-0.5 font-mono text-[12px] opacity-75 sm:text-[12px]">
             {PAUSE_TAG}
           </code>

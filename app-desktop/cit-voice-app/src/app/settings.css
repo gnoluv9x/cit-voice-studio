@@ -165,6 +165,35 @@
   min-height: 40px;
   white-space: nowrap;
 }
+.settings-language {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.settings-language select {
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.settings-language select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (width < 500px) {
+  .settings-language span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 .settings-footer .studio-primary:disabled {
   opacity: 0.45;
 }
@@ -305,6 +334,15 @@
 }
 .model-operation-button:hover:not(:disabled) {
   background: var(--accent);
+}
+.model-operation-dismiss {
+  flex-shrink: 0;
+  margin-top: 0;
+  margin-left: auto;
+}
+.model-operation [role="alert"] {
+  max-height: 25vh;
+  overflow-y: auto;
 }
 .model-operation-button:disabled {
   cursor: wait;

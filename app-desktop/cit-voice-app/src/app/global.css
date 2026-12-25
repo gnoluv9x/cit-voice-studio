@@ -544,10 +544,11 @@
 .studio-workspace-tts {
   display: grid;
   grid-template-areas: "editor properties" "player properties";
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(392px, 1fr) auto;
   grid-template-columns: minmax(0, 1fr) clamp(288px, 26vw, 400px);
   gap: 16px 20px;
   padding-left: 20px;
+  overflow-y: auto;
 }
 .studio-workspace-tts .studio-main,
 .studio-tts-layout {
@@ -767,29 +768,62 @@
 .studio-voice-row :where(p) {
   font-size: 13px;
 }
-.studio-speed {
-  display: flex;
+/* Nhóm điều khiển đọc đặt ngay trên chân thanh bên khi mở tab Đọc văn bản. */
+.studio-reading-controls {
+  display: grid;
   flex-shrink: 0;
-  flex-direction: column;
+  gap: 10px;
+  padding: 14px 10px 0;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  border-top: 1px solid var(--sidebar-border);
+}
+.studio-reading-controls label {
+  cursor: pointer;
+}
+.studio-speed {
+  display: grid;
   gap: 6px;
-  padding-top: 12px;
-  margin-top: 4px;
-  border-top: 1px solid var(--border);
 }
-.studio-speed > div:last-child {
-  display: none;
+.studio-speed-buttons {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
 }
-.studio-speed > div:first-child {
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 13px;
+.studio-speed-buttons :is(button, input) {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
-.studio-speed svg {
-  display: none;
+.studio-speed-buttons button {
+  width: 26px;
+  font-size: 16px;
+  line-height: 1;
 }
-.studio-generation-options {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+.studio-speed-buttons button:hover:not(:disabled) {
+  color: var(--primary);
+  background: var(--secondary);
+}
+.studio-speed-buttons :disabled {
+  opacity: 0.45;
+}
+.studio-speed-buttons input {
+  width: 52px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+  text-align: center;
+  appearance: textfield;
+}
+.studio-speed-buttons input::-webkit-inner-spin-button,
+.studio-speed-buttons input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
 }
 .studio-switch-row {
   display: flex;
@@ -832,11 +866,15 @@
   opacity: 0.5;
 }
 .studio-properties .studio-advanced {
-  padding: 0 0 12px;
-  margin-bottom: 4px;
+  padding: 12px 0 0;
   background: transparent;
   border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
   box-shadow: none;
+}
+.studio-properties .studio-advanced button {
+  white-space: nowrap;
 }
 .studio-generate-area {
   padding-top: 12px;
@@ -916,16 +954,60 @@
   border-radius: 10px;
   box-shadow: var(--shadow-md);
 }
+@media (width >= 1024px) and (height < 800px) {
+  .studio-sidebar:has(.studio-reading-controls) .studio-nav-group h2 {
+    padding-block: 6px 3px;
+  }
+  .studio-sidebar:has(.studio-reading-controls) .studio-nav-item {
+    height: 30px;
+    margin-bottom: 1px;
+  }
+  .studio-reading-controls {
+    gap: 8px;
+    padding-top: 10px;
+  }
+}
+@media (width >= 1024px) and (height < 712px) {
+  .studio-sidebar:has(.studio-reading-controls) .studio-nav-group h2 {
+    padding-block: 3px 1px;
+  }
+  .studio-sidebar:has(.studio-reading-controls) .studio-nav-item {
+    height: 28px;
+  }
+}
+@media (width < 1024px) {
+  .studio-workspace-tts {
+    grid-template-rows: minmax(456px, 1fr) auto;
+  }
+  .studio-editor-area {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .studio-text-editor {
+    flex: 1;
+    height: auto;
+  }
+  .studio-reading-controls {
+    grid-template-columns: minmax(196px, 1fr) minmax(148px, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 12px;
+    margin: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+}
 /* Chỉ dồn cột giọng đọc xuống dưới khi thật hẹp: dưới 1024px thanh bên đã chuyển lên
    trên nên còn đủ chỗ cho hai cột; dồn sớm hơn thì phải cuộn mới thấy giọng đọc. */
 @media (width < 860px) {
   .studio-workspace-tts {
     grid-template-areas: "editor" "player" "properties";
-    grid-template-rows: minmax(300px, 1fr) auto auto;
+    grid-template-rows: minmax(456px, 1fr) auto auto;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     padding: 12px;
-    overflow-y: auto;
   }
   .studio-editor-area {
     margin: 0 auto;
@@ -948,7 +1030,8 @@
     grid-column: 1;
     height: 250px;
   }
-  .studio-generation-options,
+  .studio-properties > .studio-advanced,
+  .studio-properties > .studio-switch-row,
   .studio-generate-area {
     grid-column: 2;
   }
@@ -1272,7 +1355,11 @@
     padding: 16px;
   }
   .studio-workspace-tts {
-    grid-template-rows: minmax(440px, 1fr) auto auto;
+    grid-template-rows: minmax(560px, 1fr) auto auto;
+  }
+  .studio-reading-controls {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
   .studio-textarea {
     padding: 16px;
@@ -1303,9 +1390,6 @@
   font-size: 16px;
 }
 .studio-properties .studio-advanced :where(label) {
-  font-size: 14px;
-}
-.studio-speed > div:first-child {
   font-size: 14px;
 }
 .studio-voice-row .font-semibold {
@@ -1587,6 +1671,10 @@
 .studio-switch-row,
 .info-tip-row {
   position: relative;
+}
+.studio-reading-controls .studio-switch-row {
+  min-height: 30px;
+  padding: 0;
 }
 .info-tip-button {
   display: inline-grid;

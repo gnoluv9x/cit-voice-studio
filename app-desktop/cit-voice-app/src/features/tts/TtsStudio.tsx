@@ -12,7 +12,14 @@ import {
   X,
 } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import env from "@/config/env";
 import {
   type AppUpdateInfo,
@@ -53,6 +60,7 @@ import { InfoTip } from "./components/InfoTip";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { PdfReaderTab } from "./components/PdfReaderTab";
 import { PronunciationDictionaryModal } from "./components/PronunciationDictionary";
+import { ReadingControls } from "./components/ReadingControls";
 import { SavedFileToast } from "./components/SavedFileToast";
 import { SettingsModal } from "./components/SettingsModal";
 import { TermsGate } from "./components/TermsGate";
@@ -68,6 +76,7 @@ import {
   srtBlob,
 } from "./history";
 import { LanguageSelect, ModelCapsProvider } from "./model-caps";
+import { DEFAULT_TEXT, sampleForModel } from "./model-sample";
 import { pauseOtherAudio, toggleAudioPlayback } from "./playback";
 import { startStartupPolling } from "./startup-polling";
 import type {
@@ -78,6 +87,13 @@ import type {
   PlaybackStatus,
   VoiceOption,
 } from "./types";
+import { UiTextContext } from "./ui-language";
+import {
+  LANGUAGE_KEY,
+  translator,
+  type UiLanguage,
+  uiLanguage,
+} from "./ui-text";
 
 const getInitialApiUrl = (): string => {
   // Vite dev (cổng 1420, mở bằng localhost hay 127.0.0.1) không có backend - trước chỉ
@@ -98,20 +114,36 @@ const DEFAULT_SETTINGS: AppSettings = {
   playbackSpeed: 1.0,
   autoPlayOnGenerate: true,
   sampleRate: 48_000,
+  sentencePauseMs: 0,
   silenceDuration: 0.2,
 };
-
-const DEFAULT_TEXT =
-  "Xin chào các bạn! Chào mừng đến với CIT Voice Studio. Đây là giải pháp trí tuệ nhân tạo tổng hợp giọng nói tiếng Việt với chất lượng phòng thu 48kHz, hỗ trợ đầy đủ các tính năng: Voice Cloning, Podcast đa người nói và đọc tài liệu PDF.";
-// Doan mau khi dang dung mo hinh giong nuoc ngoai (Supertonic, mac dinh tieng Anh).
-const DEFAULT_TEXT_FOREIGN =
-  "Hello and welcome to CIT Voice Studio. This voice runs entirely on your computer, with no internet connection needed. Choose a language and a voice, then press the button to listen.";
 
 // Seed dùng khi bật "Ổn định". Cố định (không ngẫu nhiên) để mở lại app vẫn ra
 // đúng bản cũ; đổi giá trị này sẽ đổi giọng của mọi bản "Ổn định" về sau.
 const STABLE_SEED = 20_251_021;
 
+// Đồng bộ với mốc thanh điều hướng chuyển lên trên trong global.css.
+const topNavigation = window.matchMedia("(width < 1024px)");
+
+function subscribeNavigationLayout(notify: () => void) {
+  topNavigation.addEventListener("change", notify);
+  return () => topNavigation.removeEventListener("change", notify);
+}
+
 export const TtsStudio: React.FC = () => {
+  const navOnTop = useSyncExternalStore(
+    subscribeNavigationLayout,
+    () => topNavigation.matches
+  );
+  const [locale, setLocale] = useState(() =>
+    uiLanguage(localStorage.getItem(LANGUAGE_KEY))
+  );
+  const languageChanged = useRef(false);
+  const tr = translator(locale);
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    localStorage.setItem(LANGUAGE_KEY, locale);
+  }, [locale]);
   useEffect(() => {
     const frame = requestAnimationFrame(() =>
       document.getElementById("bootstrap-screen")?.remove()
@@ -151,7 +183,7 @@ export const TtsStudio: React.FC = () => {
   const [engineName, setEngineName] = useState<string>("VieNeu-TTS v3 Turbo");
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
   const [loadingMessage, setLoadingMessage] = useState<string>(
-    "Đang khởi động backend và nạp model..."
+    tr("Đang khởi động backend và nạp model...")
   );
   const [loadingState, setLoadingState] = useState<
     "starting" | "downloading" | "ready" | "failed"
@@ -248,6 +280,7 @@ export const TtsStudio: React.FC = () => {
   // xoá localStorage mỗi lần tắt, nên localStorage chỉ là giá trị tạm lúc mở; file
   // trên đĩa mới là bản gốc. Chỉ đọc một lần khi mở app.
   const prefsApiUrl = useRef(settings.apiUrl);
+  const pauseChanged = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     fetchUiPrefs(prefsApiUrl.current, controller.signal)
@@ -255,10 +288,22 @@ export const TtsStudio: React.FC = () => {
         if (prefs.theme) {
           setIsDark(prefs.theme === "dark");
         }
-        const { theme: _theme, ...rest } = prefs;
-        if (Object.keys(rest).length > 0) {
+        const {
+          theme: _theme,
+          uiLanguage: savedLanguage,
+          sentencePauseMs,
+          ...rest
+        } = prefs;
+        const saved: Partial<AppSettings> = rest;
+        if (!pauseChanged.current && sentencePauseMs !== undefined) {
+          saved.sentencePauseMs = sentencePauseMs;
+        }
+        if (savedLanguage && !languageChanged.current) {
+          setLocale(uiLanguage(savedLanguage));
+        }
+        if (Object.keys(saved).length > 0) {
           setSettings((prev) => {
-            const next = { ...prev, ...rest };
+            const next = { ...prev, ...saved };
             localStorage.setItem("cit_voice_settings", JSON.stringify(next));
             return next;
           });
@@ -278,6 +323,22 @@ export const TtsStudio: React.FC = () => {
     },
     [settings.apiUrl]
   );
+
+  const saveSettings = (next: AppSettings) => {
+    setSettings(next);
+    localStorage.setItem("cit_voice_settings", JSON.stringify(next));
+    if (next.sentencePauseMs !== settings.sentencePauseMs) {
+      pauseChanged.current = true;
+      persistUiPrefs({ sentencePauseMs: next.sentencePauseMs });
+      return;
+    }
+    persistUiPrefs({
+      autoPlayOnGenerate: next.autoPlayOnGenerate,
+      defaultVoiceId: next.defaultVoiceId,
+      playbackSpeed: next.playbackSpeed,
+      silenceDuration: next.silenceDuration,
+    });
+  };
 
   // Tuỳ chọn và danh sách giọng về không theo thứ tự cố định, nên chờ đủ cả hai. Giọng
   // không có trong mô hình này thì giữ giọng mặc định của mô hình.
@@ -389,10 +450,16 @@ export const TtsStudio: React.FC = () => {
     setConnectionAttempt((attempt) => attempt + 1);
   }, []);
 
+  // Đổi ngôn ngữ khi đang kết nối không được khởi động lại quá trình nạp mô hình.
+  const translateStartup = useEffectEvent(
+    (source: string, ...values: unknown[]) => tr(source, ...values)
+  );
   useEffect(() => {
     setConnectionStatus("connecting");
     setLoadingState("starting");
-    setLoadingMessage("Đang kết nối tới dịch vụ giọng nói...");
+    setLoadingMessage(
+      translateStartup("Đang kết nối tới dịch vụ giọng nói...")
+    );
     setErrorMessage(null);
 
     return startStartupPolling({
@@ -407,11 +474,15 @@ export const TtsStudio: React.FC = () => {
 
         if (health.status === "loading") {
           setLoadingState("starting");
-          setLoadingMessage(health.message || "Đang nạp mô hình giọng nói...");
+          setLoadingMessage(
+            health.message || translateStartup("Đang nạp mô hình giọng nói...")
+          );
           return "loading";
         }
         if (health.status === "error") {
-          const message = health.message || "Không nạp được mô hình giọng nói.";
+          const message =
+            health.message ||
+            translateStartup("Không nạp được mô hình giọng nói.");
           setConnectionStatus("disconnected");
           setLoadingState("failed");
           setLoadingMessage(message);
@@ -419,27 +490,19 @@ export const TtsStudio: React.FC = () => {
           return "failed";
         }
         if (health.status !== "ok") {
-          throw new Error("Trạng thái máy chủ không hợp lệ.");
+          throw new Error(translateStartup("Trạng thái máy chủ không hợp lệ."));
         }
 
-        setLoadingMessage("Đang lấy danh sách giọng đọc...");
+        setLoadingMessage(translateStartup("Đang lấy danh sách giọng đọc..."));
         const voiceList = await fetchVoices(settings.apiUrl, signal);
         if (signal.aborted) {
           return "failed";
         }
         audioEngineRef.current.setSampleRate(health.sample_rate || 48_000);
         setModelLanguages(health.languages ?? []);
-        // Doi doan mau theo mo hinh, chi khi nguoi dung chua sua doan mau.
-        const foreign = (health.languages ?? []).length > 0;
-        setText((current) => {
-          if (foreign && current === DEFAULT_TEXT) {
-            return DEFAULT_TEXT_FOREIGN;
-          }
-          if (!foreign && current === DEFAULT_TEXT_FOREIGN) {
-            return DEFAULT_TEXT;
-          }
-          return current;
-        });
+        setText((current) =>
+          sampleForModel(current, health.languages?.[0]?.code)
+        );
         setSupportsCloning(health.supports_cloning ?? true);
         setSupportsEmotions(health.supports_emotions ?? true);
         setSupportsSeed(health.supports_seed ?? true);
@@ -465,8 +528,13 @@ export const TtsStudio: React.FC = () => {
         setConnectionStatus(willRetry ? "connecting" : "disconnected");
         setLoadingState(willRetry ? "starting" : "failed");
         const message = willRetry
-          ? "Dịch vụ giọng nói chưa phản hồi. Ứng dụng đang tự kết nối lại..."
-          : `Không thể kết nối tới ${settings.apiUrl}. Hãy bấm Thử lại hoặc kiểm tra địa chỉ trong Cài đặt.`;
+          ? translateStartup(
+              "Dịch vụ giọng nói chưa phản hồi. Ứng dụng đang tự kết nối lại..."
+            )
+          : translateStartup(
+              "Không thể kết nối tới {0}. Hãy bấm Thử lại hoặc kiểm tra địa chỉ trong Cài đặt.",
+              settings.apiUrl
+            );
         setLoadingMessage(message);
         setErrorMessage(willRetry ? null : message);
       },
@@ -479,7 +547,9 @@ export const TtsStudio: React.FC = () => {
     const voiceList = await fetchVoices(settings.apiUrl);
     if (!voiceList.some((voice) => voice.id === voiceId)) {
       throw new Error(
-        "Chưa tìm thấy giọng vừa lưu trên máy chủ. Vui lòng tải lại danh sách giọng."
+        tr(
+          "Chưa tìm thấy giọng vừa lưu trên máy chủ. Vui lòng tải lại danh sách giọng."
+        )
       );
     }
     setVoices(voiceList);
@@ -519,7 +589,7 @@ export const TtsStudio: React.FC = () => {
   const handleGenerateOrPlay = async () => {
     if (!text.trim()) {
       setErrorMessage(
-        "Vui lòng nhập nội dung văn bản cần chuyển thành giọng nói!"
+        tr("Vui lòng nhập nội dung văn bản cần chuyển thành giọng nói!")
       );
       return;
     }
@@ -561,6 +631,7 @@ export const TtsStudio: React.FC = () => {
           voiceName: selectedVoice ? selectedVoice.name : selectedVoiceId,
           speed,
           temperature,
+          sentencePauseMs: settings.sentencePauseMs,
           silenceDuration: settings.silenceDuration ?? 0.2,
           subtitles: withSubtitles,
           seed: stableVoice && supportsSeed ? STABLE_SEED : undefined,
@@ -593,7 +664,7 @@ export const TtsStudio: React.FC = () => {
       } else {
         console.error("[TTS Error]", err);
         setPlaybackStatus("error");
-        setErrorMessage(err.message || "Lỗi trong quá trình tạo giọng nói");
+        setErrorMessage(err.message || tr("Lỗi trong quá trình tạo giọng nói"));
       }
     } finally {
       // Yêu cầu đã huỷ không được xoá tiến trình của yêu cầu mới hơn.
@@ -708,12 +779,29 @@ export const TtsStudio: React.FC = () => {
   const selectedVoiceName =
     voices.find((v) => v.id === selectedVoiceId)?.name ||
     selectedVoiceId ||
-    "Mặc định";
+    tr("Mặc định");
 
   const isGenerating =
     playbackStatus === "generating" || playbackStatus === "streaming";
 
-  return (
+  const readingControls = activeTab === "tts" && (
+    <ReadingControls
+      disabled={isGenerating}
+      onChangePause={(sentencePauseMs) =>
+        saveSettings({ ...settings, sentencePauseMs })
+      }
+      onChangeSpeed={(next) => {
+        setSpeed(next);
+        audioEngineRef.current.setPlaybackRate(next);
+      }}
+      onChangeSubtitles={setWithSubtitles}
+      sentencePauseMs={settings.sentencePauseMs ?? 0}
+      speed={speed}
+      withSubtitles={withSubtitles}
+    />
+  );
+
+  const studio = (
     <ModelCapsProvider
       languages={modelLanguages}
       supportsCloning={supportsCloning}
@@ -754,7 +842,7 @@ export const TtsStudio: React.FC = () => {
           <div className="slide-in-from-top-2 mx-6 mt-3 flex animate-in items-center justify-between rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-600 text-xs shadow-sm dark:text-rose-400">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{errorMessage}</span>
+              <span>{tr(errorMessage)}</span>
             </div>
             <button
               className="rounded-lg p-1 transition-colors hover:bg-rose-500/20"
@@ -775,41 +863,57 @@ export const TtsStudio: React.FC = () => {
         )}
 
         <div className="studio-body">
-          <nav aria-label="Chức năng" className="studio-sidebar">
-            <div className="studio-nav-groups">
+          <aside className="studio-sidebar">
+            <nav aria-label={tr("Chức năng")} className="studio-nav-groups">
               {[
                 {
-                  title: "Tạo",
+                  title: tr("Tạo"),
                   items: [
-                    { tab: "tts", label: "Đọc văn bản", icon: Mic },
-                    { tab: "conversation", label: "Hội thoại", icon: Users },
+                    { tab: "tts", label: tr("Đọc văn bản"), icon: Mic },
+                    {
+                      tab: "conversation",
+                      label: tr("Hội thoại"),
+                      icon: Users,
+                    },
                     {
                       tab: "pdf",
-                      label: "Đọc file, lồng tiếng",
+                      label: tr("Đọc file, lồng tiếng"),
                       icon: FileText,
                     },
-                    { tab: "batch", label: "Tạo hàng loạt", icon: ListOrdered },
-                    { tab: "clone", label: "Nhân bản giọng", icon: Sparkles },
+                    {
+                      tab: "batch",
+                      label: tr("Tạo hàng loạt"),
+                      icon: ListOrdered,
+                    },
+                    {
+                      tab: "clone",
+                      label: tr("Nhân bản giọng"),
+                      icon: Sparkles,
+                    },
                   ],
                 },
                 {
-                  title: "Thư viện",
+                  title: tr("Thư viện"),
                   items: [
                     {
                       tab: "dictionary",
-                      label: "Từ điển phát âm",
+                      label: tr("Từ điển phát âm"),
                       icon: BookOpen,
                     },
-                    { tab: "history", label: "Bản đã tạo", icon: History },
+                    {
+                      tab: "history",
+                      label: tr("Bản đã tạo"),
+                      icon: History,
+                    },
                   ],
                 },
                 {
-                  title: "Hệ thống",
+                  title: tr("Hệ thống"),
                   items: [
-                    { tab: "settings", label: "Cài đặt", icon: Settings },
+                    { tab: "settings", label: tr("Cài đặt"), icon: Settings },
                     {
                       tab: "about",
-                      label: "Thông tin và bản quyền",
+                      label: tr("Thông tin và bản quyền"),
                       icon: Info,
                     },
                   ],
@@ -845,13 +949,14 @@ export const TtsStudio: React.FC = () => {
                   ))}
                 </div>
               ))}
-            </div>
+            </nav>
+            {!navOnTop && readingControls}
             <SidebarFooter
               apiUrl={settings.apiUrl}
               info={appUpdate}
               onChecked={handleUpdateChecked}
             />
-          </nav>
+          </aside>
           <div
             className={`studio-workspace ${activeTab === "tts" ? "studio-workspace-tts" : ""}`}
           >
@@ -868,6 +973,7 @@ export const TtsStudio: React.FC = () => {
                       onOpenDictionary={() => setIsDictionaryOpen(true)}
                       text={text}
                     />
+                    {navOnTop && readingControls}
                   </div>
 
                   {/* Panel phải: giọng đọc và tuỳ chọn tạo */}
@@ -880,74 +986,47 @@ export const TtsStudio: React.FC = () => {
                       <VoiceSelector
                         apiUrl={settings.apiUrl}
                         disabled={isGenerating}
-                        onChangeSpeed={(s) => {
-                          setSpeed(s);
-                          audioEngineRef.current.setPlaybackRate(s);
-                        }}
                         onCloneVoice={() => setActiveTab("clone")}
                         onDeleteVoice={handleDeleteCustomVoice}
                         onSelectVoice={setSelectedVoiceId}
                         selectedVoiceId={selectedVoiceId}
-                        speed={speed}
                         voices={voices}
                       />
                     </div>
-                    <details className="studio-generation-options">
-                      <summary className="cursor-pointer py-2 font-semibold text-sm">
-                        Tuỳ chọn nâng cao
-                      </summary>
-                      <AdvancedGeneration
-                        disabled={isGenerating}
-                        onChangeTemperature={setTemperature}
-                        temperature={temperature}
-                      />
+                    <AdvancedGeneration
+                      disabled={isGenerating}
+                      onChangeTemperature={setTemperature}
+                      temperature={temperature}
+                    />
+                    {supportsSeed && (
                       <label className="studio-switch-row">
                         <span className="flex items-center gap-1">
-                          Kèm phụ đề .srt
-                          <InfoTip label="Kèm phụ đề">
-                            <strong>Tạo kèm file .srt</strong>
+                          {tr("Ổn định (giữ giọng giống nhau)")}
+                          <InfoTip label={tr("Ổn định")}>
+                            <strong>
+                              {tr("Bật: tạo lại ra y hệt lần trước")}
+                            </strong>
                             <span>
-                              Mốc thời gian theo từng câu, để dựng video.
+                              {tr(
+                                "Kể cả chỗ đọc lỗi - gặp lỗi thì tắt rồi tạo lại."
+                              )}
                             </span>
-                            <span>Tải ở Xuất file → SRT.</span>
+                            <span>
+                              {tr("Tắt (mặc định): mỗi lần ngữ điệu hơi khác.")}
+                            </span>
                           </InfoTip>
                         </span>
                         <input
-                          checked={withSubtitles}
+                          checked={stableVoice}
                           className="studio-switch"
                           disabled={isGenerating}
                           onChange={(event) =>
-                            setWithSubtitles(event.target.checked)
+                            setStableVoice(event.target.checked)
                           }
                           type="checkbox"
                         />
                       </label>
-                      {supportsSeed && (
-                        <label className="studio-switch-row">
-                          <span className="flex items-center gap-1">
-                            Ổn định (giữ giọng giống nhau)
-                            <InfoTip label="Ổn định">
-                              <strong>Bật: tạo lại ra y hệt lần trước</strong>
-                              <span>
-                                Kể cả chỗ đọc lỗi - gặp lỗi thì tắt rồi tạo lại.
-                              </span>
-                              <span>
-                                Tắt (mặc định): mỗi lần ngữ điệu hơi khác.
-                              </span>
-                            </InfoTip>
-                          </span>
-                          <input
-                            checked={stableVoice}
-                            className="studio-switch"
-                            disabled={isGenerating}
-                            onChange={(event) =>
-                              setStableVoice(event.target.checked)
-                            }
-                            type="checkbox"
-                          />
-                        </label>
-                      )}
-                    </details>
+                    )}
                     <div className="studio-generate-area">
                       <button
                         className="studio-primary studio-generate"
@@ -959,7 +1038,7 @@ export const TtsStudio: React.FC = () => {
                         type="button"
                       >
                         <Sparkles size={16} />
-                        {isGenerating ? "Đang tạo…" : "Tạo giọng đọc"}
+                        {isGenerating ? tr("Đang tạo…") : tr("Tạo giọng đọc")}
                       </button>
                     </div>
                   </div>
@@ -1007,6 +1086,7 @@ export const TtsStudio: React.FC = () => {
                 <BatchTab
                   apiUrl={settings.apiUrl}
                   defaultVoiceId={selectedVoiceId}
+                  sentencePauseMs={settings.sentencePauseMs ?? 0}
                   voices={voices}
                 />
               </div>
@@ -1023,7 +1103,7 @@ export const TtsStudio: React.FC = () => {
                     onClearAll={async () => {
                       // biome-ignore lint/suspicious/noAlert: xác nhận trước khi xóa toàn bộ file đã lưu
                       const confirmed = window.confirm(
-                        "Xóa toàn bộ bản đã tạo và các file audio đã lưu?"
+                        tr("Xóa toàn bộ bản đã tạo và các file audio đã lưu?")
                       );
                       if (!confirmed) {
                         return;
@@ -1042,7 +1122,7 @@ export const TtsStudio: React.FC = () => {
                         );
                       } catch {
                         setErrorMessage(
-                          "Không xóa được các bản đã tạo. Vui lòng thử lại."
+                          tr("Không xóa được các bản đã tạo. Vui lòng thử lại.")
                         );
                       }
                     }}
@@ -1058,7 +1138,7 @@ export const TtsStudio: React.FC = () => {
                         setHistory((prev) => prev.filter((h) => h.id !== id));
                       } catch {
                         setErrorMessage(
-                          "Không xóa được bản này. Vui lòng thử lại."
+                          tr("Không xóa được bản này. Vui lòng thử lại.")
                         );
                       }
                     }}
@@ -1199,25 +1279,19 @@ export const TtsStudio: React.FC = () => {
         <SettingsModal
           initialSection={settingsSection}
           isOpen={isSettingsOpen}
+          locale={locale}
           onClose={() => setIsSettingsOpen(false)}
+          onLanguageChange={(language: UiLanguage) => {
+            languageChanged.current = true;
+            setLocale(language);
+            persistUiPrefs({ uiLanguage: language });
+          }}
           onModelSwitched={(model) => {
             setEngineName(model);
             appliedDefaultVoice.current = "";
             restartConnection();
           }}
-          onSaveSettings={(newSettings) => {
-            setSettings(newSettings);
-            localStorage.setItem(
-              "cit_voice_settings",
-              JSON.stringify(newSettings)
-            );
-            persistUiPrefs({
-              autoPlayOnGenerate: newSettings.autoPlayOnGenerate,
-              defaultVoiceId: newSettings.defaultVoiceId,
-              playbackSpeed: newSettings.playbackSpeed,
-              silenceDuration: newSettings.silenceDuration,
-            });
-          }}
+          onSaveSettings={saveSettings}
           onUpdateChecked={handleUpdateChecked}
           settings={settings}
           voices={voices}
@@ -1236,4 +1310,5 @@ export const TtsStudio: React.FC = () => {
       </div>
     </ModelCapsProvider>
   );
+  return <UiTextContext.Provider value={tr}>{studio}</UiTextContext.Provider>;
 };

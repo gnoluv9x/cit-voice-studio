@@ -30,6 +30,8 @@ Supertonic 3 integration:
 Kokoro multilingual model (optional, downloaded on demand - not included in the installer):
     Model weights and voices: hexgrad/Kokoro-82M (Apache-2.0), ONNX export
     onnx-community/Kokoro-82M-v1.0-ONNX (Apache-2.0).
+    Mandarin variant: hexgrad/Kokoro-82M-v1.1-zh (Apache-2.0), ONNX export
+    onnx-community/Kokoro-82M-v1.1-zh-ONNX (Apache-2.0).
     When the user chooses this model, the application installs on the user's
     own machine, from PyPI, into a separate add-on environment: kokoro-onnx (MIT),
     phonemizer (GPL-3.0-or-later), espeakng-loader / espeak-ng (GPL-3.0),
@@ -38,7 +40,8 @@ Kokoro multilingual model (optional, downloaded on demand - not included in the 
     for Japanese and Chinese: misaki (Apache-2.0), fugashi (MIT AND BSD-3-Clause),
     unidic-lite (MIT; UniDic dictionary BSD-3-Clause), jaconv (MIT),
     mojimoji (Apache-2.0), jieba (MIT), pypinyin (MIT), cn2an (MIT), proces (MIT),
-    addict (MIT), ordered-set (MIT). None of these packages are distributed with
+    addict (MIT), ordered-set (MIT), pypinyin-dict (MIT, v1.1-zh only).
+    None of these packages are distributed with
     CIT Voice Studio.
     The GPU variant runs the original PyTorch weights hexgrad/Kokoro-82M
     (kokoro-v1_0.pth, Apache-2.0, downloaded on demand) with model code copied

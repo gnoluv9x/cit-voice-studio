@@ -17,6 +17,7 @@ import { extractPdfText, parseSrt, type SrtCue } from "../api";
 import { readTextFile } from "../read-text-file";
 import { cleanExtractedText, describeCleanup } from "../text-cleanup";
 import type { HistoryEntry, PdfExtractionResult, VoiceOption } from "../types";
+import { useUiText } from "../ui-language";
 import { SrtDubbing } from "./SrtDubbing";
 
 const FORMATS = ["PDF", "DOCX", "TXT", "SRT / VTT"];
@@ -28,6 +29,8 @@ interface DropzoneProps {
 
 /** Vùng thả file: cả khung là nút chọn file (input phủ kín, trong suốt). */
 function DocDropzone({ busy, onFile }: DropzoneProps) {
+  const tr = useUiText();
+
   return (
     <div
       className="doc-dropzone"
@@ -43,7 +46,7 @@ function DocDropzone({ busy, onFile }: DropzoneProps) {
     >
       <input
         accept=".pdf,.docx,.doc,.txt,.srt,.vtt"
-        aria-label="Chọn file tài liệu hoặc phụ đề"
+        aria-label={tr("Chọn file tài liệu hoặc phụ đề")}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         disabled={busy}
         onChange={(e) => {
@@ -63,11 +66,12 @@ function DocDropzone({ busy, onFile }: DropzoneProps) {
         )}
       </span>
       <p className="doc-dropzone-title">
-        {busy ? "Đang đọc tài liệu..." : "Kéo thả file vào đây"}
+        {busy ? tr("Đang đọc tài liệu...") : tr("Kéo thả file vào đây")}
       </p>
       {!busy && (
         <p className="doc-dropzone-hint">
-          hoặc <span className="doc-dropzone-link">bấm để chọn file</span>
+          {tr("hoặc")}{" "}
+          <span className="doc-dropzone-link">{tr("bấm để chọn file")}</span>
         </p>
       )}
       <div className="doc-formats">
@@ -86,16 +90,18 @@ const STEPS = [
 ];
 
 function DocGuide() {
+  const tr = useUiText();
+
   return (
     <div className="studio-tab-card doc-guide">
-      <h4>Cách dùng</h4>
+      <h4>{tr("Cách dùng")}</h4>
       <ol>
         {STEPS.map(([title, desc], i) => (
           <li key={title}>
             <span className="doc-step">{i + 1}</span>
             <span>
-              <strong>{title}</strong>
-              {desc}
+              <strong>{tr(title)}</strong>
+              {tr(desc)}
             </span>
           </li>
         ))}
@@ -130,6 +136,8 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
   onSendToConversation,
   voices,
 }) => {
+  const tr = useUiText();
+
   const [srtFile, setSrtFile] = useState<SrtFile | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
@@ -154,7 +162,7 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
         setSrtFile({ ...parsed, name: file.name, text });
       } catch (err) {
         setErrorMessage(
-          err instanceof Error ? err.message : "Không đọc được file phụ đề."
+          err instanceof Error ? err.message : tr("Không đọc được file phụ đề.")
         );
       } finally {
         setIsExtracting(false);
@@ -170,7 +178,7 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
       setCleanedText(res.text);
     } catch (err: any) {
       setErrorMessage(
-        err.message || "Không thể trích xuất văn bản từ tài liệu này."
+        err.message || tr("Không thể trích xuất văn bản từ tài liệu này.")
       );
     } finally {
       setIsExtracting(false);
@@ -186,7 +194,7 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
     const { text, stats } = cleanExtractedText(cleanedText);
     setCleanedText(text);
     setCleanNotice(
-      describeCleanup(stats) || "Văn bản đã sạch, không có gì cần sửa."
+      describeCleanup(stats) || tr("Văn bản đã sạch, không có gì cần sửa.")
     );
   };
 
@@ -227,8 +235,8 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
       <div className="studio-span-5 flex flex-col gap-4">
         <div className="studio-tab-card doc-card">
           <div className="doc-card-head">
-            <h3>Đọc file</h3>
-            <p>Lấy chữ từ tài liệu hoặc lồng tiếng theo phụ đề.</p>
+            <h3>{tr("Đọc file")}</h3>
+            <p>{tr("Lấy chữ từ tài liệu hoặc lồng tiếng theo phụ đề.")}</p>
           </div>
           <DocDropzone busy={isExtracting} onFile={handleFileSelect} />
 
@@ -250,7 +258,7 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
           {errorMessage && (
             <div className="doc-error" role="alert">
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{errorMessage}</span>
+              <span>{tr(errorMessage)}</span>
             </div>
           )}
         </div>
@@ -263,36 +271,38 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
           <div className="doc-editor-head">
             <h3>
               <FileText size={18} />
-              Nội dung
+              {tr("Nội dung")}
             </h3>
             <div className="doc-editor-tools">
               <button
                 disabled={!hasText}
                 onClick={handleCleanFormatting}
-                title="Bỏ dòng trống, gạch đầu dòng, chỗ trống để điền (....., ___); nối dòng bị ngắt giữa câu. Giữ nguyên công thức như 1 + 1."
+                title={tr(
+                  "Bỏ dòng trống, gạch đầu dòng, chỗ trống để điền (....., ___); nối dòng bị ngắt giữa câu. Giữ nguyên công thức như 1 + 1."
+                )}
                 type="button"
               >
                 <Sparkles size={15} />
-                Làm sạch
+                {tr("Làm sạch")}
               </button>
               <button
                 disabled={!hasText}
                 onClick={handleCopy}
-                title="Sao chép toàn bộ"
+                title={tr("Sao chép toàn bộ")}
                 type="button"
               >
                 <Copy size={15} />
-                {copySuccess ? "Đã chép!" : "Sao chép"}
+                {copySuccess ? tr("Đã chép!") : tr("Sao chép")}
               </button>
               <button
-                aria-label="Xoá nội dung"
+                aria-label={tr("Xoá nội dung")}
                 className="doc-danger"
                 disabled={!hasText}
                 onClick={() => {
                   setCleanedText("");
                   setCleanNotice(null);
                 }}
-                title="Xoá nội dung"
+                title={tr("Xoá nội dung")}
                 type="button"
               >
                 <Trash2 size={15} />
@@ -309,7 +319,7 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
 
           <div className="doc-textarea-wrap">
             <textarea
-              aria-label="Nội dung trích xuất"
+              aria-label={tr("Nội dung trích xuất")}
               onChange={(e) => {
                 setCleanedText(e.target.value);
                 setCleanNotice(null);
@@ -319,17 +329,19 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
             {!hasText && (
               <div aria-hidden="true" className="doc-empty">
                 <FileText size={34} />
-                <p>Chưa có nội dung</p>
-                <span>Chọn file bên trái, hoặc dán văn bản vào đây.</span>
+                <p>{tr("Chưa có nội dung")}</p>
+                <span>
+                  {tr("Chọn file bên trái, hoặc dán văn bản vào đây.")}
+                </span>
               </div>
             )}
           </div>
 
           <div className="doc-footer">
             <span className="doc-stats">
-              {cleanedText.length.toLocaleString("vi-VN")} ký tự ·{" "}
-              {wordCount.toLocaleString("vi-VN")} từ · ~
-              {Math.ceil(wordCount / 2.5)} giây audio
+              {cleanedText.length.toLocaleString(tr("vi-VN"))} {tr("ký tự ·")}{" "}
+              {wordCount.toLocaleString(tr("vi-VN"))} {tr("từ · ~")}
+              {Math.ceil(wordCount / 2.5)} {tr("giây audio")}
             </span>
             <div className="doc-send">
               <button
@@ -339,7 +351,7 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
                 type="button"
               >
                 <MessagesSquare size={16} />
-                Sang Hội thoại
+                {tr("Sang Hội thoại")}
               </button>
               <button
                 className="studio-primary doc-send-primary"
@@ -347,7 +359,7 @@ export const PdfReaderTab: React.FC<PdfReaderTabProps> = ({
                 onClick={() => onSendToTts(cleanedText)}
                 type="button"
               >
-                Đọc văn bản này
+                {tr("Đọc văn bản này")}
                 <ArrowRight size={16} />
               </button>
             </div>

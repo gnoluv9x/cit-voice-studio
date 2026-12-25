@@ -2,12 +2,15 @@ import { FileText } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { acceptTerms, fetchTerms, type TermsInfo } from "../api";
+import { useUiText } from "../ui-language";
 import { TermsMarkdown } from "./TermsMarkdown";
 
 // Màn hình chặn toàn app cho tới khi người dùng đồng ý điều khoản (lần đầu mở app,
 // hoặc khi điều khoản đổi phiên bản). Máy chủ chưa trả lời thì không chặn - màn hình
 // chờ kết nối của app đã lo phần đó.
 export const TermsGate: React.FC<{ apiUrl: string }> = ({ apiUrl }) => {
+  const tr = useUiText();
+
   const [info, setInfo] = useState<TermsInfo | null>(null);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +51,7 @@ export const TermsGate: React.FC<{ apiUrl: string }> = ({ apiUrl }) => {
         <div className="flex items-center gap-2 border-border/60 border-b px-5 py-4">
           <FileText className="h-5 w-5 text-brand-500" />
           <h2 className="font-bold text-base text-foreground">
-            Điều khoản sử dụng
+            {tr("Điều khoản sử dụng")}
           </h2>
         </div>
         <div className="flex-1 select-text overflow-y-auto px-5 py-4">
@@ -63,17 +66,17 @@ export const TermsGate: React.FC<{ apiUrl: string }> = ({ apiUrl }) => {
               type="checkbox"
             />
             <span>
-              Tôi đã đọc, hiểu và đồng ý với toàn bộ điều khoản sử dụng.
+              {tr("Tôi đã đọc, hiểu và đồng ý với toàn bộ điều khoản sử dụng.")}
             </span>
           </label>
           {error && (
             <p className="text-rose-600 text-xs" role="alert">
-              {error}
+              {tr(error)}
             </p>
           )}
           {quitHint && (
             <p className="text-muted-foreground text-xs">
-              Bạn có thể đóng cửa sổ/tab này để thoát.
+              {tr("Bạn có thể đóng cửa sổ/tab này để thoát.")}
             </p>
           )}
           <div className="flex justify-end gap-2">
@@ -82,7 +85,7 @@ export const TermsGate: React.FC<{ apiUrl: string }> = ({ apiUrl }) => {
               onClick={handleQuit}
               type="button"
             >
-              Thoát
+              {tr("Thoát")}
             </button>
             <button
               className="studio-primary rounded-lg bg-brand-600 px-4 py-2 font-semibold text-sm text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
@@ -90,7 +93,7 @@ export const TermsGate: React.FC<{ apiUrl: string }> = ({ apiUrl }) => {
               onClick={handleAccept}
               type="button"
             >
-              Tôi đồng ý
+              {tr("Tôi đồng ý")}
             </button>
           </div>
         </div>

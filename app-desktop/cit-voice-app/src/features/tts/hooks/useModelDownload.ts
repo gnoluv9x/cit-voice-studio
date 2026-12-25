@@ -21,11 +21,25 @@ const TRANG_THAI_RONG: DownloadState = {
 /** Khoảng poll khi đang tải. Đủ mượt cho thanh tiến trình, đủ rẻ cho backend. */
 const NHIP_POLL_MS = 1000;
 
+// Máy chủ giữ kết quả cuối cùng kể cả sau khi mở lại Cài đặt.
+let dismissedErrorId: string | undefined;
+
+function visibleStatus(status: DownloadState): DownloadState {
+  if (
+    status.state === "error" &&
+    status.error_id &&
+    status.error_id === dismissedErrorId
+  ) {
+    return TRANG_THAI_RONG;
+  }
+  return status;
+}
+
 /**
  * Máy trạng thái cho việc tải & áp dụng mô hình.
  *
  * Việc tải sống ở thread nền phía server, nên đóng modal không ngắt nó - mở
- * lại, lần poll đầu tiên vẽ lại đúng tiến trình. Hook này không lưu gì cả.
+ * lại, lần poll đầu tiên vẽ lại đúng tiến trình.
  */
 export function useModelDownload(apiUrl: string, enabled: boolean) {
   const [models, setModels] = useState<ModelOption[]>([]);
@@ -36,6 +50,17 @@ export function useModelDownload(apiUrl: string, enabled: boolean) {
   const [error, setError] = useState<string | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const dismissError = useCallback(() => {
+    setError(null);
+    // Lỗi khi gửi yêu cầu huỷ không kết thúc việc tải đang chạy.
+    if (status.state === "error") {
+      if (status.error_id) {
+        dismissedErrorId = status.error_id;
+      }
+      setStatus(TRANG_THAI_RONG);
+    }
+  }, [status]);
 
   const refresh = useCallback(async () => {
     try {
@@ -65,12 +90,12 @@ export function useModelDownload(apiUrl: string, enabled: boolean) {
     timerRef.current = setInterval(async () => {
       try {
         const st = await fetchDownloadStatus(apiUrl);
-        setStatus(st);
+        setStatus(visibleStatus(st));
         if (st.state !== "downloading" && st.state !== "applying") {
           dungPoll();
           setBusy(false);
           setCancelling(false);
-          setError(st.state === "error" ? st.message : null);
+          setError(null);
           await refresh(); // badge "Chưa tải" phải đổi thành "Đã tải"
         }
       } catch {
@@ -94,7 +119,7 @@ export function useModelDownload(apiUrl: string, enabled: boolean) {
         if (huy) {
           return;
         }
-        setStatus(st);
+        setStatus(visibleStatus(st));
         if (st.state === "downloading" || st.state === "applying") {
           setBusy(true);
           batPoll();
@@ -112,7 +137,7 @@ export function useModelDownload(apiUrl: string, enabled: boolean) {
 
   const download = useCallback(
     async (modelId: string, pack: string | null = null) => {
-      setError(null);
+      dismissError();
       setCancelling(false);
       setBusy(true);
       setStatus({
@@ -131,17 +156,17 @@ export function useModelDownload(apiUrl: string, enabled: boolean) {
           ...TRANG_THAI_RONG,
           state: "error",
           model_id: modelId,
+          pack,
           message,
         });
-        setError(message);
       }
     },
-    [apiUrl, batPoll]
+    [apiUrl, batPoll, dismissError]
   );
 
   const apply = useCallback(
     async (modelId: string) => {
-      setError(null);
+      dismissError();
       setCancelling(false);
       setBusy(true);
       setStatus({ ...TRANG_THAI_RONG, state: "applying", model_id: modelId });
@@ -162,12 +187,11 @@ export function useModelDownload(apiUrl: string, enabled: boolean) {
           model_id: modelId,
           message,
         });
-        setError(message);
       } finally {
         setBusy(false);
       }
     },
-    [apiUrl, refresh]
+    [apiUrl, dismissError, refresh]
   );
 
   const cancel = useCallback(async () => {
@@ -186,6 +210,7 @@ export function useModelDownload(apiUrl: string, enabled: boolean) {
     status,
     busy,
     cancelling,
+    dismissError,
     error,
     download,
     apply,

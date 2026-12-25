@@ -6,7 +6,7 @@ Engine này chỉ cung cấp đúng phần `web_stream.py` dùng - `infer`, `inf
 `add_voice` / `load_extra_voices`: Kokoro không nhân bản giọng, web_stream dựa vào
 việc thiếu thuộc tính đó để từ chối rõ ràng.
 
-Một mô hình, 8 ngôn ngữ (không có tiếng Việt). Với web_stream, Kokoro là một mô
+V1.0 có 8 ngôn ngữ, v1.1-zh có tiếng Trung và Anh. Với web_stream, Kokoro là một mô
 hình nhiều ngôn ngữ như Supertonic: `languages` liệt kê mã đọc được (/health).
 Khác Supertonic, mỗi giọng Kokoro được huấn luyện cho MỘT thứ tiếng (chữ cái đầu
 của mã giọng, như Kokoro quy ước) và luôn đọc theo tiếng đó - `infer(lang=...)` được
@@ -20,6 +20,7 @@ bộ tách âm mà Kokoro được huấn luyện cùng.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 import threading
@@ -201,7 +202,8 @@ class KokoroTTS:
 
     def __init__(self, model_path: Union[str, Path], voices_dir: Union[str, Path],
                  cache_dir: Union[str, Path], languages: Optional[set] = None,
-                 torch_config: Union[str, Path, None] = None, device: str = "cuda"):
+                 torch_config: Union[str, Path, None] = None, device: str = "cuda",
+                 zh_tokenizer: Union[str, Path, None] = None):
         """`languages`: chỉ hiện giọng của các ngôn ngữ này - những thứ tiếng đã cài
         bộ tách âm (tiếng Nhật/Trung là gói tải thêm). None = mọi giọng có file.
 
@@ -215,6 +217,9 @@ class KokoroTTS:
                       key=_sort_key)
         if not keys:
             raise RuntimeError("Không tìm thấy giọng nào của Kokoro. Hãy tải lại mô hình.")
+        self._zh_version = "1.1" if zh_tokenizer is not None else None
+        if zh_tokenizer is not None:
+            keys.sort(key=lambda k: not k.startswith("z"))
         self._keys = {_display_name(k): k for k in keys}
         self._preset_voices = {}
         for name, key in self._keys.items():
@@ -232,7 +237,8 @@ class KokoroTTS:
         # Ngôn ngữ đọc được = tiếng của các giọng đang hiện (đã lọc theo bộ tách âm
         # đã cài), theo thứ tự LANGUAGES. web_stream báo danh sách này ở /health.
         have = {LANGS[k[0]].code for k in keys}
-        self.languages = {c: n for c, n in LANGUAGES.items() if c in have}
+        order = ("zh", "en") if zh_tokenizer is not None else LANGUAGES
+        self.languages = {c: LANGUAGES[c] for c in order if c in have}
         self._g2p = {}
         self._g2p_lock = threading.Lock()
         # Một khoá cho mỗi bộ tách âm misaki, giữ suốt lần gọi: tagger MeCab của
@@ -247,7 +253,14 @@ class KokoroTTS:
             self.kokoro = _torch_kokoro(Path(torch_config), Path(model_path), npz, device)
         else:
             self.backend, self.device = "onnx", "cpu"
-            self.kokoro = Kokoro.from_session(_create_session(Path(model_path)), str(npz))
+            # V1.1 dùng ký hiệu chú âm và số thanh điệu riêng trong tokenizer.json.
+            vocab = None
+            if zh_tokenizer is not None:
+                vocab = json.loads(Path(zh_tokenizer).read_text(encoding="utf-8"))["model"]
+                if not vocab.get("vocab"):
+                    raise RuntimeError("Thiếu bảng ký hiệu phát âm của Kokoro v1.1-zh.")
+            self.kokoro = Kokoro.from_session(_create_session(Path(model_path)), str(npz),
+                                               vocab_config=vocab)
 
     # -- giọng -----------------------------------------------------------------
     def list_preset_voices(self):
@@ -315,9 +328,7 @@ class KokoroTTS:
                     from misaki import zh
 
                     jieba.setLogLevel(logging.WARNING)
-                    # version=None: cách phiên âm Kokoro v1.0 được huấn luyện
-                    # (bản "1.1" dành cho mô hình Kokoro-82M-v1.1-zh).
-                    self._g2p[code] = zh.ZHG2P(version=None)
+                    self._g2p[code] = zh.ZHG2P(version=self._zh_version)
             return self._g2p[code]
 
     def _espeak(self, text: str, lang: str) -> str:

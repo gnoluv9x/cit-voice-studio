@@ -35,6 +35,8 @@ import {
   toCsv,
 } from "../pronunciation-csv";
 import { readTextFile } from "../read-text-file";
+import { useUiText } from "../ui-language";
+import type { UiText } from "../ui-text";
 
 interface PronunciationDictionaryModalProps {
   apiUrl: string;
@@ -84,20 +86,21 @@ function mergeRows(rows: Row[], imported: PronunciationEntry[]) {
 
 /** Thông báo sau khi nhập: số từ mới/cập nhật và tối đa 3 dòng bị bỏ qua. */
 function importSummary(
+  tr: UiText,
   added: number,
   updated: number,
   skipped: { line: number; reason: string }[]
 ): string {
-  let text = `Đã nhập ${added} từ mới, cập nhật ${updated} từ.`;
+  let text = tr("Đã nhập {0} từ mới, cập nhật {1} từ.", added, updated);
   if (skipped.length) {
     const lines = skipped
       .slice(0, 3)
-      .map((x) => `dòng ${x.line}: ${x.reason}`)
+      .map((x) => tr("dòng {0}: {1}", x.line, x.reason))
       .join("; ");
     const more = skipped.length > 3 ? "; ..." : "";
-    text += ` Bỏ qua ${skipped.length} dòng (${lines}${more}).`;
+    text += tr(" Bỏ qua {0} dòng ({1}{2}).", skipped.length, lines, more);
   }
-  return `${text} Bấm "Lưu từ điển" để áp dụng.`;
+  return tr('{0} Bấm "Lưu từ điển" để áp dụng.', text);
 }
 
 interface DictRowProps {
@@ -120,6 +123,8 @@ function DictRow({
   onPlay,
   onRemove,
 }: DictRowProps) {
+  const tr = useUiText();
+
   const wordId = useId();
   const readingId = useId();
   const hasWord = Boolean(row.word.trim());
@@ -128,52 +133,52 @@ function DictRow({
   return (
     <div className="dictionary-row">
       <label className="dictionary-word" htmlFor={wordId}>
-        <span>Từ gốc</span>
+        <span>{tr("Từ gốc")}</span>
         <input
           aria-invalid={half && !hasWord}
           className={inputBorder(half && !hasWord)}
           id={wordId}
           maxLength={64}
           onChange={(e) => onChange({ word: e.target.value })}
-          placeholder="Ví dụ: KTX"
+          placeholder={tr("Ví dụ: KTX")}
           value={row.word}
         />
       </label>
       <ArrowRight aria-hidden="true" className="dictionary-arrow" size={16} />
       <label className="dictionary-reading" htmlFor={readingId}>
-        <span>Cách đọc</span>
+        <span>{tr("Cách đọc")}</span>
         <input
           aria-invalid={half && !hasReading}
           className={inputBorder(half && !hasReading)}
           id={readingId}
           maxLength={200}
           onChange={(e) => onChange({ reading: e.target.value })}
-          placeholder="Ví dụ: ký túc xá"
+          placeholder={tr("Ví dụ: ký túc xá")}
           value={row.reading}
         />
       </label>
       <div className="dictionary-row-actions">
         <button
-          aria-label="Phân biệt hoa/thường"
+          aria-label={tr("Phân biệt hoa/thường")}
           aria-pressed={row.match_case}
           className={`rounded-lg border px-1.5 py-1 font-mono ${row.match_case ? "border-brand-500 bg-brand-500/10 text-brand-700 dark:text-brand-300" : "border-border text-muted-foreground"}`}
           onClick={() => onChange({ match_case: !row.match_case })}
           title={
             row.match_case
-              ? "Chỉ khớp đúng kiểu viết hoa/thường"
-              : "Khớp mọi kiểu viết hoa/thường"
+              ? tr("Chỉ khớp đúng kiểu viết hoa/thường")
+              : tr("Khớp mọi kiểu viết hoa/thường")
           }
           type="button"
         >
           <span aria-hidden="true">Aa</span>
-          <span className="dictionary-case-label">Hoa/thường</span>
+          <span className="dictionary-case-label">{tr("Hoa/thường")}</span>
         </button>
         <button
-          aria-label={`Nghe thử ${row.word}`}
+          aria-label={tr("Nghe thử {0}", row.word)}
           className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40"
           disabled={!hasReading || playDisabled}
           onClick={onPlay}
-          title="Nghe thử cách đọc"
+          title={tr("Nghe thử cách đọc")}
           type="button"
         >
           {playing ? (
@@ -183,7 +188,7 @@ function DictRow({
           )}
         </button>
         <button
-          aria-label={`Xoá ${row.word}`}
+          aria-label={tr("Xoá {0}", row.word)}
           className="rounded-lg p-1 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500"
           onClick={onRemove}
           type="button"
@@ -220,6 +225,7 @@ function Notice({ text, tone }: { text: string; tone: Tone }) {
 
 /** Nạp CSV vào bản nháp; lỗi thì trả lại nguyên `current` kèm lý do. */
 function importCsv(
+  tr: UiText,
   current: Row[],
   text: string,
   filename: string
@@ -228,7 +234,10 @@ function importCsv(
   if (imported.length === 0) {
     return {
       rows: current,
-      message: `Không có mục hợp lệ trong ${filename}. Xem "File mẫu" để biết cách điền.`,
+      message: tr(
+        'Không có mục hợp lệ trong {0}. Xem "File mẫu" để biết cách điền.',
+        filename
+      ),
       tone: "error",
     };
   }
@@ -236,13 +245,13 @@ function importCsv(
   if (toEntries(result.rows).length > MAX_ENTRIES) {
     return {
       rows: current,
-      message: `Từ điển tối đa ${MAX_ENTRIES} mục, file này vượt quá.`,
+      message: tr("Từ điển tối đa {0} mục, file này vượt quá.", MAX_ENTRIES),
       tone: "error",
     };
   }
   return {
     rows: result.rows,
-    message: importSummary(result.added, result.updated, skipped),
+    message: importSummary(tr, result.added, result.updated, skipped),
     // "info": thông báo "success" bị ẩn khi còn thay đổi chưa lưu, mà nhập xong luôn chưa lưu.
     tone: "info",
   };
@@ -262,6 +271,8 @@ function DictionaryCsvTools({
   onImport,
   onNotify,
 }: DictionaryCsvToolsProps) {
+  const tr = useUiText();
+
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFile = async (file: File | undefined) => {
@@ -274,7 +285,7 @@ function DictionaryCsvTools({
     try {
       onImport(await readTextFile(file), file.name);
     } catch (e) {
-      onNotify(`Không đọc được file: ${errorText(e)}`, "error");
+      onNotify(tr("Không đọc được file: {0}", errorText(e)), "error");
     }
   };
 
@@ -284,7 +295,7 @@ function DictionaryCsvTools({
       "tu-dien-phat-am.csv"
     );
     if (done) {
-      onNotify(`Đã xuất ${entries.length} mục ra file CSV.`, "success");
+      onNotify(tr("Đã xuất {0} mục ra file CSV.", entries.length), "success");
     }
   };
 
@@ -300,18 +311,22 @@ function DictionaryCsvTools({
       <button
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
-        title="Nạp từ điển từ file CSV (Excel). Từ đã có sẽ được cập nhật."
+        title={tr(
+          "Nạp từ điển từ file CSV (Excel). Từ đã có sẽ được cập nhật."
+        )}
         type="button"
       >
-        <FileUp size={15} /> Nhập CSV
+        <FileUp size={15} /> {tr("Nhập CSV")}
       </button>
       <button
         disabled={disabled || entries.length === 0}
         onClick={handleExport}
-        title="Lưu danh sách từ ra file CSV để sửa trong Excel hoặc chuyển sang máy khác"
+        title={tr(
+          "Lưu danh sách từ ra file CSV để sửa trong Excel hoặc chuyển sang máy khác"
+        )}
         type="button"
       >
-        <FileDown size={15} /> Xuất CSV
+        <FileDown size={15} /> {tr("Xuất CSV")}
       </button>
       <button
         onClick={() =>
@@ -320,10 +335,10 @@ function DictionaryCsvTools({
             "tu-dien-phat-am-mau.csv"
           )
         }
-        title="Tải file CSV mẫu có sẵn vài từ để xem cách điền"
+        title={tr("Tải file CSV mẫu có sẵn vài từ để xem cách điền")}
         type="button"
       >
-        <Download size={15} /> File mẫu
+        <Download size={15} /> {tr("File mẫu")}
       </button>
     </div>
   );
@@ -357,14 +372,20 @@ function pageOf(list: Row[], page: number) {
 }
 
 function listHint(
+  tr: UiText,
   matched: number,
   total: number,
   shown: { from: number; items: Row[] }
 ): string {
   if (matched > PAGE_SIZE) {
-    return `Hiển thị ${shown.from + 1}–${shown.from + shown.items.length} / ${matched} mục`;
+    return tr(
+      "Hiển thị {0}–{1} / {2} mục",
+      shown.from + 1,
+      shown.from + shown.items.length,
+      matched
+    );
   }
-  return `Hiển thị ${matched}/${total} mục`;
+  return tr("Hiển thị {0}/{1} mục", matched, total);
 }
 
 interface PagerProps {
@@ -374,13 +395,15 @@ interface PagerProps {
 }
 
 function DictionaryPager({ current, pages, onChange }: PagerProps) {
+  const tr = useUiText();
+
   if (pages <= 1) {
     return null;
   }
   return (
-    <nav aria-label="Phân trang từ điển" className="dictionary-pager">
+    <nav aria-label={tr("Phân trang từ điển")} className="dictionary-pager">
       <button
-        aria-label="Trang trước"
+        aria-label={tr("Trang trước")}
         disabled={current === 0}
         onClick={() => onChange(current - 1)}
         type="button"
@@ -417,12 +440,17 @@ function DictionaryPager({ current, pages, onChange }: PagerProps) {
   );
 }
 
-function closeDictionary(dirty: boolean, ready: boolean, onClose: () => void) {
+function closeDictionary(
+  tr: UiText,
+  dirty: boolean,
+  ready: boolean,
+  onClose: () => void
+) {
   if (
     dirty &&
     ready &&
     // biome-ignore lint/suspicious/noAlert: Giữ xác nhận bỏ thay đổi hiện có.
-    !window.confirm("Từ điển có thay đổi chưa lưu. Đóng và bỏ thay đổi?")
+    !window.confirm(tr("Từ điển có thay đổi chưa lưu. Đóng và bỏ thay đổi?"))
   ) {
     return;
   }
@@ -487,14 +515,19 @@ function DictionaryPreview({
   onSampleChange,
   onPlay,
 }: DictionaryPreviewProps) {
+  const tr = useUiText();
+
   return (
-    <aside aria-label="Thử cách đọc và hướng dẫn" className="dictionary-aside">
+    <aside
+      aria-label={tr("Thử cách đọc và hướng dẫn")}
+      className="dictionary-aside"
+    >
       <div className="dictionary-aside-title">
         <Volume2 size={18} />
-        <h3>Thử cách đọc</h3>
+        <h3>{tr("Thử cách đọc")}</h3>
       </div>
       <p className="dictionary-help">
-        Xem trước theo các thay đổi đang nhập, chưa cần lưu.
+        {tr("Xem trước theo các thay đổi đang nhập, chưa cần lưu.")}
       </p>
       {ready && (
         <div className="dictionary-preview-card">
@@ -502,7 +535,7 @@ function DictionaryPreview({
             className="block font-semibold text-foreground/90"
             htmlFor={sampleId}
           >
-            Văn bản thử nghiệm
+            {tr("Văn bản thử nghiệm")}
           </label>
           <textarea
             className="w-full resize-none rounded-lg border border-border bg-background/60 px-2 py-1.5 outline-none focus:border-brand-500"
@@ -514,10 +547,12 @@ function DictionaryPreview({
           />
           <div className="dictionary-preview-result">
             <p className="min-w-0 flex-1 text-muted-foreground">
-              Kết quả thay từ:{" "}
+              {tr("Kết quả thay từ:")}{" "}
               <span className="text-foreground">
                 {preview ||
-                  (sample.trim() ? "Đang cập nhật..." : "Nhập văn bản để thử.")}
+                  (sample.trim()
+                    ? tr("Đang cập nhật...")
+                    : tr("Nhập văn bản để thử."))}
               </span>
             </p>
             <button
@@ -531,45 +566,46 @@ function DictionaryPreview({
               ) : (
                 <Volume2 className="h-3 w-3" />
               )}
-              Nghe thử
+              {tr("Nghe thử")}
             </button>
           </div>
         </div>
       )}
       <div className="dictionary-guide">
-        <h4>Cách dùng từ điển</h4>
+        <h4>{tr("Cách dùng từ điển")}</h4>
         <p>
           <strong>KTX → ký túc xá</strong>
           <br />
-          Giúp ứng dụng đọc đúng nghĩa thay vì đánh vần.
+          {tr("Giúp ứng dụng đọc đúng nghĩa thay vì đánh vần.")}
         </p>
         <p>
-          <strong>Chỉ thay nguyên từ</strong>
+          <strong>{tr("Chỉ thay nguyên từ")}</strong>
           <br />
-          Từ bên trong một từ dài hơn sẽ không bị thay.
+          {tr("Từ bên trong một từ dài hơn sẽ không bị thay.")}
         </p>
         <p>
-          <strong>Phân biệt hoa/thường (Aa)</strong>
+          <strong>{tr("Phân biệt hoa/thường (Aa)")}</strong>
           <br />
-          Bật: chỉ khớp đúng kiểu chữ, ví dụ “AI” khác “ai”. Tắt: khớp mọi kiểu
-          viết hoa/thường.
+          {tr(
+            "Bật: chỉ khớp đúng kiểu chữ, ví dụ “AI” khác “ai”. Tắt: khớp mọi kiểu viết hoa/thường."
+          )}
         </p>
         <p>
-          <strong>Nhập/xuất file CSV</strong>
+          <strong>{tr("Nhập/xuất file CSV")}</strong>
           <br />
-          Soạn nhiều từ trong Excel: tải "File mẫu", mỗi dòng một từ (Từ gốc,
-          Cách đọc, Phân biệt hoa thường: có/không), lưu dạng CSV rồi bấm "Nhập
-          CSV". Từ đã có sẽ được cập nhật.
+          {tr(
+            'Soạn nhiều từ trong Excel: tải "File mẫu", mỗi dòng một từ (Từ gốc, Cách đọc, Phân biệt hoa thường: có/không), lưu dạng CSV rồi bấm "Nhập CSV". Từ đã có sẽ được cập nhật.'
+          )}
         </p>
-        <p>Sau khi lưu, từ điển áp dụng cho lần tạo giọng tiếp theo.</p>
+        <p>{tr("Sau khi lưu, từ điển áp dụng cho lần tạo giọng tiếp theo.")}</p>
       </div>
       {filePath && (
         <details className="dictionary-file">
-          <summary>Vị trí lưu từ điển</summary>
+          <summary>{tr("Vị trí lưu từ điển")}</summary>
           <p>
             <code>{filePath}</code>
           </p>
-          <p>Có thể sửa tệp trực tiếp. Ứng dụng tự đọc lại thay đổi.</p>
+          <p>{tr("Có thể sửa tệp trực tiếp. Ứng dụng tự đọc lại thay đổi.")}</p>
         </details>
       )}
     </aside>
@@ -579,6 +615,8 @@ function DictionaryPreview({
 export const PronunciationDictionaryModal: React.FC<
   PronunciationDictionaryModalProps
 > = ({ apiUrl, isOpen, onClose }) => {
+  const tr = useUiText();
+
   const [rows, setRows] = useState<Row[]>([]);
   const [saved, setSaved] = useState<string>("[]");
   const [defaults, setDefaults] = useState<PronunciationEntry[]>([]);
@@ -672,11 +710,11 @@ export const PronunciationDictionaryModal: React.FC<
     }
     const handleKey = (event: KeyboardEvent) =>
       handleDictionaryKey(event, dialog, () =>
-        closeDictionary(dirty, ready, onClose)
+        closeDictionary(tr, dirty, ready, onClose)
       );
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [isOpen, dirty, ready, onClose]);
+  }, [isOpen, dirty, ready, onClose, tr]);
 
   // Xem trước theo bản nháp chưa lưu.
   useEffect(() => {
@@ -734,7 +772,7 @@ export const PronunciationDictionaryModal: React.FC<
     });
   };
 
-  const handleClose = () => closeDictionary(dirty, ready, onClose);
+  const handleClose = () => closeDictionary(tr, dirty, ready, onClose);
 
   const notify = (text: string, t: Tone = "info") => {
     setMessage(text);
@@ -744,24 +782,27 @@ export const PronunciationDictionaryModal: React.FC<
   const handleSave = async () => {
     if (incomplete) {
       notify(
-        "Có dòng còn thiếu từ hoặc cách đọc. Hãy điền đủ hoặc xoá dòng đó.",
+        tr("Có dòng còn thiếu từ hoặc cách đọc. Hãy điền đủ hoặc xoá dòng đó."),
         "error"
       );
       return;
     }
     setStatus("saving");
-    notify("Đang lưu từ điển...");
+    notify(tr("Đang lưu từ điển..."));
     try {
       const res = await savePronunciations(apiUrl, entries);
       setRows(toRows(res.entries));
       setSaved(JSON.stringify(res.entries));
       notify(
-        `Đã lưu ${res.entries.length} mục. Áp dụng ngay cho lần đọc tiếp theo.`,
+        tr(
+          "Đã lưu {0} mục. Áp dụng ngay cho lần đọc tiếp theo.",
+          res.entries.length
+        ),
         "success"
       );
       setJustSaved(true);
     } catch (e) {
-      notify(`Không lưu được: ${errorText(e)}`, "error");
+      notify(tr("Không lưu được: {0}", errorText(e)), "error");
     } finally {
       setStatus("idle");
     }
@@ -784,7 +825,7 @@ export const PronunciationDictionaryModal: React.FC<
       await audio.play();
     } catch (e) {
       setPlaying(null);
-      notify(`Không nghe thử được: ${errorText(e)}`, "error");
+      notify(tr("Không nghe thử được: {0}", errorText(e)), "error");
     }
   };
 
@@ -798,13 +839,13 @@ export const PronunciationDictionaryModal: React.FC<
   // Đang tải hoặc đang lưu: khoá các thao tác sửa danh sách.
   const locked = !ready || saving;
   const showSaved = justSaved && !dirty;
-  let saveLabel: React.ReactNode = "Lưu từ điển";
+  let saveLabel: React.ReactNode = tr("Lưu từ điển");
   if (saving) {
-    saveLabel = "Đang lưu...";
+    saveLabel = tr("Đang lưu...");
   } else if (showSaved) {
     saveLabel = (
       <span className="flex items-center gap-1">
-        <CheckCircle2 className="h-3.5 w-3.5" /> Đã lưu
+        <CheckCircle2 className="h-3.5 w-3.5" /> {tr("Đã lưu")}
       </span>
     );
   }
@@ -824,12 +865,14 @@ export const PronunciationDictionaryModal: React.FC<
               <BookOpen size={22} />
             </span>
             <div>
-              <h2 id={titleId}>Từ điển phát âm</h2>
-              <p>Tuỳ chỉnh cách đọc từ viết tắt, tên riêng và thuật ngữ</p>
+              <h2 id={titleId}>{tr("Từ điển phát âm")}</h2>
+              <p>
+                {tr("Tuỳ chỉnh cách đọc từ viết tắt, tên riêng và thuật ngữ")}
+              </p>
             </div>
           </div>
           <button
-            aria-label="Đóng từ điển"
+            aria-label={tr("Đóng từ điển")}
             className="studio-icon-button"
             onClick={handleClose}
             ref={closeRef}
@@ -839,21 +882,24 @@ export const PronunciationDictionaryModal: React.FC<
           </button>
         </header>
         <div className="dictionary-body">
-          <section aria-label="Danh sách từ" className="dictionary-editor">
+          <section
+            aria-label={tr("Danh sách từ")}
+            className="dictionary-editor"
+          >
             <div className="dictionary-toolbar">
               <div>
                 <h3>
-                  Danh sách từ{" "}
+                  {tr("Danh sách từ")}{" "}
                   <span className="dictionary-count">{entries.length}</span>
                 </h3>
-                <p>Nhập cách đọc bằng chữ tiếng Việt.</p>
+                <p>{tr("Nhập cách đọc bằng chữ tiếng Việt.")}</p>
               </div>
               <div className="dictionary-toolbar-actions">
                 <DictionaryCsvTools
                   disabled={locked}
                   entries={entries}
                   onImport={(text, filename) => {
-                    const result = importCsv(rows, text, filename);
+                    const result = importCsv(tr, rows, text, filename);
                     setFilter("");
                     setPage(0);
                     setRows(result.rows);
@@ -867,34 +913,34 @@ export const PronunciationDictionaryModal: React.FC<
                   onClick={addRow}
                   type="button"
                 >
-                  <Plus size={16} /> Thêm từ
+                  <Plus size={16} /> {tr("Thêm từ")}
                 </button>
               </div>
             </div>
             <label className="dictionary-search">
               <Search aria-hidden="true" size={17} />
               <input
-                aria-label="Tìm trong từ điển"
+                aria-label={tr("Tìm trong từ điển")}
                 disabled={!ready}
                 onChange={(e) => {
                   setFilter(e.target.value);
                   setPage(0);
                 }}
-                placeholder="Tìm từ gốc hoặc cách đọc..."
+                placeholder={tr("Tìm từ gốc hoặc cách đọc...")}
                 type="search"
                 value={filter}
               />
             </label>
             {ready && (
               <p className="dictionary-list-hint">
-                {listHint(visible.length, rows.length, shown)} · Bật Aa để phân
-                biệt hoa/thường.
+                {listHint(tr, visible.length, rows.length, shown)}{" "}
+                {tr("· Bật Aa để phân biệt hoa/thường.")}
               </p>
             )}
             {status === "loading" && (
               <div className="dictionary-empty" role="status">
                 <RefreshCw className="animate-spin" size={22} />
-                Đang tải từ điển...
+                {tr("Đang tải từ điển...")}
               </div>
             )}
             {ready && (
@@ -902,8 +948,8 @@ export const PronunciationDictionaryModal: React.FC<
                 {visible.length === 0 && (
                   <p className="dictionary-empty">
                     {rows.length
-                      ? "Không có mục nào khớp."
-                      : "Từ điển trống - app đọc theo mặc định."}
+                      ? tr("Không có mục nào khớp.")
+                      : tr("Từ điển trống - app đọc theo mặc định.")}
                   </p>
                 )}
                 {shown.items.map((r) => (
@@ -929,7 +975,7 @@ export const PronunciationDictionaryModal: React.FC<
               />
             )}
             {message && !(tone === "success" && dirty) && (
-              <Notice text={message} tone={tone} />
+              <Notice text={tr(message)} tone={tone} />
             )}
           </section>
           <DictionaryPreview
@@ -949,20 +995,20 @@ export const PronunciationDictionaryModal: React.FC<
               className={dirty ? "dictionary-unsaved" : "text-muted-foreground"}
             >
               {dirty && ready
-                ? "Có thay đổi chưa lưu"
-                : "Thay đổi có hiệu lực sau khi lưu"}
+                ? tr("Có thay đổi chưa lưu")
+                : tr("Thay đổi có hiệu lực sau khi lưu")}
             </span>
             <button
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5 font-medium text-foreground shadow-sm transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={locked || defaults.length === 0}
               onClick={() => {
                 setRows(toRows(defaults));
-                notify('Đã nạp bộ mặc định. Bấm "Lưu từ điển" để áp dụng.');
+                notify(tr('Đã nạp bộ mặc định. Bấm "Lưu từ điển" để áp dụng.'));
               }}
               type="button"
             >
               <RotateCcw aria-hidden="true" size={14} />
-              Khôi phục mặc định
+              {tr("Khôi phục mặc định")}
             </button>
           </div>
           <div className="flex gap-2">
@@ -971,7 +1017,7 @@ export const PronunciationDictionaryModal: React.FC<
               onClick={handleClose}
               type="button"
             >
-              Đóng
+              {tr("Đóng")}
             </button>
             <button
               className="studio-primary rounded-xl px-4 py-1.5 font-medium shadow-sm transition-all active:scale-95 disabled:opacity-50"

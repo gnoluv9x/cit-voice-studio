@@ -1,6 +1,6 @@
 # CIT Voice Studio - Hướng Dẫn Kết Nối API & Tích Hợp AI Agent
 
-> **Phiên bản ứng dụng**: `1.0.8` (OpenAPI dùng cùng phiên bản ứng dụng)
+> **Phiên bản ứng dụng**: `1.0.10` (OpenAPI dùng cùng phiên bản ứng dụng)
 > **Địa chỉ mặc định**: `http://127.0.0.1:8001` (hoặc `http://localhost:8001`)  
 > **Mục đích tài liệu**: Cung cấp đặc tả API đầy đủ, chính xác, kèm mã nguồn mẫu để **AI Agent** (Cursor, Claude, ChatGPT, LangChain, AutoGen, CrewAI, Open WebUI, Dify...) hoặc lập trình viên có thể đọc hiểu và tích hợp ngay lập tức mà không cần tài liệu bổ sung.
 
@@ -67,7 +67,11 @@ Tên cũ vẫn gọi được và tự chuyển sang giọng mới: `Minh Quân`
 
 `F1` *(mặc định)*, `F2`, `F3`, `F4`, `F5` (nữ) · `M1`, `M2`, `M3`, `M4`, `M5` (nam). Giọng nào cũng đọc được mọi ngôn ngữ của model. Model này **không nhân bản giọng**. Người dùng phải tải nó trong ứng dụng (mục Mô hình) rồi chuyển sang; khi đó các giọng VieNeu ở trên trả lỗi `400`.
 
-### Model Kokoro-82M (24 kHz, giọng nước ngoài) - 41 giọng (54 khi thêm tiếng Nhật, Trung)
+### Kokoro-82M v1.1-zh (24 kHz, ONNX FP32 trên CPU)
+
+Bản này có sẵn 100 giọng tiếng Trung phổ thông (`zh`) và 3 giọng tiếng Anh (`en`). Giọng mặc định là `001 (ZH)`. Dùng `GET /voices` để xem danh sách hoặc truyền mã gốc như `zf_001` hay `zm_100` vào `voice_id`. Các quy tắc chọn tiếng, thẻ nghỉ và giới hạn của Kokoro bên dưới cũng áp dụng cho v1.1-zh.
+
+### Model Kokoro-82M v1.0 (24 kHz, giọng nước ngoài) - 41 giọng (54 khi thêm tiếng Nhật, Trung)
 
 Model tải thêm trong ứng dụng (bản CPU, và bản GPU NVIDIA), dành cho văn bản **không phải tiếng Việt**: tiếng Anh (Mỹ, Anh), Tây Ban Nha, Pháp, Ý, Bồ Đào Nha, Hindi, và tiếng Nhật, Trung nếu người dùng đã thêm gói ngôn ngữ. Mỗi giọng được huấn luyện cho một thứ tiếng: trường `language` của từng giọng trong `GET /voices` cho biết tiếng đó (`en`, `es`, `fr`, `it`, `pt`, `hi`, `ja`, `zh`). Giọng mặc định là `Heart` (tiếng Anh Mỹ). `voice_id` nhận tên hiển thị (`Heart`, `Siwis (FR)`, `Alpha (JA)`) hoặc mã gốc của Kokoro (`af_heart`). Model này **không nhân bản giọng** và không có thẻ cảm xúc.
 
@@ -233,7 +237,7 @@ Tạo file âm thanh hoàn chỉnh với các thông số tuỳ biến chuyên s
   "voice_id": "Mai Anh",
   "speed": 1.0,
   "temperature": 0.8,
-  "silence_duration": 0.2,
+  "sentence_pause_ms": 800,
   "format": "wav",
   "use_pronunciation_dict": true
 }
@@ -241,7 +245,10 @@ Tạo file âm thanh hoàn chỉnh với các thông số tuỳ biến chuyên s
 *Ghi chú tham số*:
 - `speed` *(float, mặc định 1.0)*: Hệ số tốc độ phải lớn hơn 0, khuyến nghị `0.75`–`1.5`. Chỉ đổi tốc độ giọng nói, không kéo giãn thẻ `[nghỉ Ns]`. API hiện không giới hạn sẵn khoảng giá trị này.
 - `temperature` *(float, mặc định 0.8)*: Độ ngẫu nhiên của VieNeu v3 Turbo; giao diện cho chọn `0.1`–`1.5`. Nano, Supertonic và Kokoro bỏ qua tham số này.
-- `silence_duration` *(float, mặc định 0.2)*: Được nhận nhưng **hiện chưa có tác dụng** ở endpoint này. Muốn chèn khoảng nghỉ, dùng thẻ `[nghỉ 2s]` trong `text`.
+- `sentence_pause_ms` đặt thời gian nghỉ tối thiểu giữa hai câu theo mili giây, từ 100 đến 3000, bước 100. Bỏ qua trường này hoặc gửi số nguyên `0` để dùng nhịp tự động. Áp dụng cho `/api/tts/generate`, `/api/tts/generate-with-subtitles` và `/api/tts/generate-to-history`.
+- Ví dụ với `800`, văn bản `Xin chào. Bạn khoẻ không? [nghỉ 2s] Hẹn gặp lại!` nghỉ tối thiểu 0,8 giây sau câu đầu. Thẻ sau câu thứ hai chèn đúng 2 giây và thay thế khoảng nghỉ tự động. Cuối bài không tự chèn thêm khoảng lặng. Khi xuống đoạn, mức tối thiểu là giá trị lớn hơn giữa 700 ms và mức đã chọn.
+- Máy chủ tính cả khoảng lặng sẵn có ở hai mép audio sau khi đổi tốc độ. Đọc riêng từng câu có thể mất thêm thời gian. Phụ đề SRT dùng mốc thời gian thực của audio.
+- `silence_duration` là tham số tương thích cũ, vẫn không có tác dụng ở endpoint này.
 - `format` *(string, mặc định "wav")*: `"wav"` hoặc `"mp3"`. Nếu không mã hoá được MP3, `/generate` trả WAV; luôn kiểm tra `Content-Type` trước khi đặt đuôi file.
 - `use_pronunciation_dict` *(bool, mặc định true)*: Áp dụng từ điển phát âm người dùng đặt trong ứng dụng (xem mục 3). Đặt `false` nếu phần mềm của bạn đã tự thay từ viết tắt trước khi gửi - thay hai lần có thể đọc sai.
 - `seed` *(int, tuỳ chọn)*: Cố định độ ngẫu nhiên để tái tạo cách đọc với cùng văn bản, giọng, mô hình, thiết lập và môi trường. Có tác dụng với Supertonic; không tự làm giọng hay hơn. Không bảo đảm file giống từng byte giữa các phiên bản hoặc thiết bị. Cũng nhận ở `/api/tts/generate-with-subtitles` và `/api/tts/conversation`; `/stream` không nhận.
@@ -523,4 +530,4 @@ export class CitVoiceStudioClient {
 
 ---
 
-*Tài liệu dành cho CIT Voice Studio 1.0.8. Kiểm tra `/openapi.json` của ứng dụng đang chạy để đối chiếu phiên bản và các tham số.*
+*Tài liệu dành cho CIT Voice Studio 1.0.10. Kiểm tra `/openapi.json` của ứng dụng đang chạy để đối chiếu phiên bản và các tham số.*

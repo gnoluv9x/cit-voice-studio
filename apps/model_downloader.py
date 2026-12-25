@@ -14,6 +14,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, Optional
 from fnmatch import fnmatch
+from uuid import uuid4
 
 from apps import model_catalog
 
@@ -54,6 +55,12 @@ def get_state() -> Dict[str, Any]:
 
 def _set_state(**kw: Any) -> None:
     with _state_lock:
+        # Phân biệt hai lần tải lỗi giống nhau để giao diện chỉ ẩn lỗi đã đóng.
+        if "state" in kw:
+            if kw["state"] == "error":
+                _state["error_id"] = uuid4().hex
+            else:
+                _state.pop("error_id", None)
         _state.update(kw)
         total = _state.get("total_bytes") or 0
         done = _state.get("done_bytes") or 0
@@ -358,10 +365,14 @@ def _chay(spec, auto_apply: bool, apply_fn) -> None:
             def check_cancel_addon():
                 if _cancel.is_set():
                     raise Cancelled()
-            kokoro_installer.install_deps(
-                on_progress=lambda m: _set_state(current_file=m, message=m),
-                check_cancel=check_cancel_addon,
-            )
+            def report_addon(message):
+                _set_state(current_file=message, message=message)
+
+            if spec.id == model_catalog.KOKORO_ZH_ID:
+                # install_pack cài luôn bộ cơ bản khi cần.
+                kokoro_installer.install_pack("zh11", on_progress=report_addon, check_cancel=check_cancel_addon)
+            else:
+                kokoro_installer.install_deps(on_progress=report_addon, check_cancel=check_cancel_addon)
             check_cancel_addon()
 
         # 4. Áp dụng. Đây là chỗ DUY NHẤT giữ model_lock (bên trong apply_fn).
@@ -484,7 +495,7 @@ def start(model_id: str, auto_apply: bool = True, apply_fn=None,
     goi = None
     if pack is not None:
         goi = model_catalog.kokoro_pack(pack)
-        if not model_catalog.is_kokoro(spec.id) or goi is None:
+        if spec.id not in model_catalog.KOKORO_V1_IDS or goi is None:
             return False, f"Mô hình «{model_id}» không có gói ngôn ngữ «{pack}»."
 
     hien_tai = get_state()
