@@ -39,6 +39,10 @@ No account · No Internet needed after install · Your text and voices never lea
 | 🎧 **Podcasts, dialogues** | 🎬 **Dubbing from subtitles** | 🔌 **API for other apps** |
 | One voice per character, merged into a single audio file. | Drop in an `.srt` file and the speech lands exactly on the video's timestamps. | Call it from scripts, other software or AI agents at `http://127.0.0.1:8001`. |
 
+### Custom build 1.0.11
+
+On Windows x64, open **Settings → Models** to download and apply VieNeu Rust Turbo Q8, Turbo Base or Nano. All three run on CPU and support voice cloning. Q8 and Base also offer prosody and experimental emotion controls. Save changes before reading. To remove a Rust model, switch to a different model first. Turbo INT8 remains the default.
+
 ### Custom build 1.0.10
 
 - Choose Vietnamese or English and download Kokoro v1.1-zh ONNX FP32 in Settings. You can dismiss the error dialog if installation fails.

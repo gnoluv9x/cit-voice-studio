@@ -35,6 +35,13 @@ Toàn văn LGPL-2.1 có trong thư mục cài đặt, file `_internal/_soundfile
 | Kokoro-82M (hexgrad) - giọng nước ngoài 8 ngôn ngữ, tải khi bạn bấm Tải về trong mục Mô hình (bản CPU dùng bản ONNX, bản GPU dùng trọng số PyTorch gốc) | Apache-2.0 | https://huggingface.co/hexgrad/Kokoro-82M, https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX |
 | Kokoro-82M v1.1-zh (hexgrad) - giọng Trung và Anh, bản ONNX FP32 tải theo yêu cầu | Apache-2.0 | https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh, https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX |
 
+## VieNeu-TTS-Rust
+
+[Động cơ v0.2.8 của vuisme](https://github.com/vuisme/VieNeu-TTS-Rust/releases/tag/v0.2.8)
+dùng giấy phép Apache-2.0. Ứng dụng tải bản Windows x64 kèm LICENSE và
+ONNX Runtime (MIT) khi người dùng chọn cài. Trọng số Turbo, Nano và bộ mã hoá
+âm thanh được tải riêng từ Hugging Face theo giấy phép của từng mô hình.
+
 ## Kokoro: mã chạy mô hình và bộ tách âm
 
 Mã chạy Kokoro trên GPU (`apps/_kokoro_torch`) chép từ hexgrad/kokoro 0.9.4,

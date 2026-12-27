@@ -25,6 +25,7 @@ trong các trường hợp sau, và chỉ tải xuống, không gửi nội dung
 |---|---|---|
 | Kiểm tra bản mới (bạn bật trong Cài đặt, hoặc bấm "Kiểm tra cập nhật") | GitHub, tối đa một lần mỗi ngày | **Tắt** |
 | Bạn bấm "Tải về & cài đặt" bản mới (Windows) | GitHub (bộ cài trên trang Releases) | Chỉ khi bạn bấm |
+| Bạn tải VieNeu Rust trên Windows x64 | GitHub Releases (chương trình và thư viện), Hugging Face (trọng số) | Chỉ khi bạn bấm |
 | Bạn bấm Tải về một mô hình không kèm sẵn | Hugging Face | Chỉ khi bạn bấm |
 | Bạn tải Kokoro (kể cả v1.1-zh) hoặc thêm tiếng Nhật/Trung để cài bộ tách âm và từ điển | PyPI, GitHub / releases.astral.sh | Chỉ khi bạn bấm |
 | Bạn bấm "Cài hỗ trợ GPU" | PyPI, download.pytorch.org, GitHub / releases.astral.sh | Chỉ khi bạn bấm |
@@ -33,6 +34,8 @@ trong các trường hợp sau, và chỉ tải xuống, không gửi nội dung
 Như mọi kết nối Internet, các máy chủ trên thấy địa chỉ IP của bạn và tên phần mềm
 (`CIT-Voice-Studio/<phiên bản>`). Ứng dụng không gửi kèm văn bản, audio hay thông tin cá
 nhân nào.
+
+VieNeu Rust nhận văn bản và dữ liệu giọng qua tiến trình cục bộ. Ứng dụng xoá thư mục tạm chứa âm thanh và hồ sơ tham chiếu sau mỗi lượt xử lý. Gỡ trọng số trong Cài đặt vẫn giữ giọng đã lưu, thư viện dùng chung và tuỳ chọn của bạn.
 
 ## Thu micro hoặc nhập MP3 để tạo giọng
 

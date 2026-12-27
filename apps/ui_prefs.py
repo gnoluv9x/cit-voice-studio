@@ -35,6 +35,13 @@ def _is_number(lo: float, hi: float):
 
 
 _FIELDS = {
+    "rustProsody": lambda v: v in ("auto", "expressive", "off"),
+    "rustEmotion": lambda v: v in ("neutral", "vui", "buon", "gian", "gap_gap", "thi_tham",
+                                    "ke_chuyen", "kinh_di", "trang_trong"),
+    "rustStrength": _is_number(0, 2),
+    "rustIdle": lambda v: type(v) is int and v in (0, 20, 60, 300),
+    "rustEmotionRef": lambda v: isinstance(v, str) and len(v) <= 200,
+    "rustRefWeight": _is_number(0, 1),
     "uiLanguage": lambda v: v in ("vi", "en"),
     "theme": lambda v: v in ("light", "dark"),
     "autoPlayOnGenerate": lambda v: isinstance(v, bool),

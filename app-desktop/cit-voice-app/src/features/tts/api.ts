@@ -155,10 +155,28 @@ export function saveGpuMemory(
 }
 
 /** Tuỳ chọn giao diện lưu ở máy chủ: app desktop xoá localStorage mỗi lần tắt. */
+export function removeRustModel(apiUrl: string, modelName: string) {
+  return fetchStartupJson<{ status: string }>(
+    `${clean(apiUrl)}/api/models/rust/remove`,
+    undefined,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model_name: modelName }),
+    }
+  );
+}
+
 export interface UiPrefs {
   autoPlayOnGenerate?: boolean;
   defaultVoiceId?: string;
   playbackSpeed?: number;
+  rustEmotion?: string;
+  rustEmotionRef?: string;
+  rustIdle?: number;
+  rustProsody?: string;
+  rustRefWeight?: number;
+  rustStrength?: number;
   sentencePauseMs?: number;
   silenceDuration?: number;
   theme?: "light" | "dark";

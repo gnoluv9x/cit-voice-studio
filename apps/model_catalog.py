@@ -178,6 +178,37 @@ class ModelSpec:
 # Mô hình kèm sẵn trong bản phát hành (copy_release_models.py chép đúng các file
 # của nó); các mô hình khác người dùng tải trong Cài đặt.
 BUNDLED_MODEL_ID = "VieNeu-TTS-v3-Turbo (int8)"
+RUST_Q8 = "VieNeu Rust Turbo Q8"
+RUST_BASE = "VieNeu Rust Turbo Base"
+RUST_NANO = "VieNeu Rust Nano"
+RUST_VARIANTS = {RUST_Q8: "q8", RUST_BASE: "base", RUST_NANO: "nano"}
+
+
+def _rust_models():
+    from apps import rust_manifest as rm
+
+    for model_id, variant in RUST_VARIANTS.items():
+        nano = variant == "nano"
+        if nano:
+            sources = (RepoFiles(repo=NANO_REPO, files=tuple(rm.NANO), revision=rm.NANO_REVISION),)
+        else:
+            files = tuple(f for f in rm.TURBO if "/" not in f or f.startswith(
+                "gguf/" if variant == "q8" else "update/"))
+            sources = (RepoFiles(repo=V3_REPO, files=files, revision=rm.TURBO_REVISION),)
+            if variant == "base":
+                sources += (RepoFiles(repo=CODEC_REPO_TORCH, files=tuple(rm.CODEC), revision=rm.CODEC_REVISION),)
+        size = sum(rm.FILES[src.repo][f][0] for src in sources for f in src.allow_patterns)
+        tag = {"q8": "GGUF Q8 · 48 kHz", "base": "FP32 · 48 kHz", "nano": "ONNX · 24 kHz"}[variant]
+        description = {
+            "q8": "33 giọng Việt, tối ưu bộ nhớ bằng GGUF Q8. Hỗ trợ ngữ điệu và cảm xúc.",
+            "base": "33 giọng Việt, trọng số FP32. Hỗ trợ ngữ điệu và cảm xúc.",
+            "nano": "11 giọng Việt, ưu tiên tốc độ trên CPU. Không có điều khiển cảm xúc.",
+        }
+        yield ModelSpec(id=model_id, name=f"{model_id} (CPU · {tag})",
+                        description=description[variant], sources=sources, requires=("rust",),
+                        precision="q8" if variant == "q8" else "fp32", sample_rate=24000 if nano else 48000,
+                        approx_bytes=size, note="Tải thêm VieNeu-TTS-Rust cho Windows x64 ở lần cài đầu.")
+
 
 _ONNX_ROOT = RepoFiles(repo=V3_REPO, files=ROOT_FILES)
 _ONNX_CODEC = RepoFiles(repo=CODEC_REPO, files=CODEC_FILES)
@@ -382,6 +413,7 @@ MODELS: Tuple[ModelSpec, ...] = (
         supports_streaming=False,
         note="Chất lượng và tiếng Anh kém hơn Turbo.",
     ),
+    *_rust_models(),
 )
 
 def check_has_physical_nvidia_gpu() -> bool:
@@ -431,6 +463,9 @@ def compatible(
     thật sự diễn ra lúc tải/áp dụng (`apps/model_downloader.py`).
     `has_kokoro_deps` tương tự cho bộ tách âm của Kokoro: đã cài, hoặc cài được.
     """
+    if spec.id in RUST_VARIANTS:
+        from apps.rust_installer import supported
+        return (True, None) if supported() else (False, "VieNeu Rust cần Windows x64.")
     co = {"torch": has_torch or can_autoinstall_torch, "cuda": has_cuda,
           "kokoro_deps": has_kokoro_deps}
 
@@ -472,6 +507,9 @@ def kokoro_pack_downloaded(pack: KokoroPack) -> bool:
 
 def is_downloaded(spec: ModelSpec) -> bool:
     """File đã nằm đủ trong cache HF cục bộ chưa. Không chạm mạng."""
+    if spec.id in RUST_VARIANTS:
+        from apps.rust_installer import ready
+        return ready(spec)
     import huggingface_hub
 
     for src in spec.sources:

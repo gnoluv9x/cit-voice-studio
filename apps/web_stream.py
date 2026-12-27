@@ -328,7 +328,17 @@ def load_model_instance(model_name: str = "VieNeu-TTS-v3-Turbo (int8)", device: 
         print(f"⏳ Đang tải mô hình: {model_name} (Thiết bị: {device})...")
         t0 = time.time()
 
-        if model_name == model_catalog.SUPERTONIC_ID:
+        old_rust = vieneu if current_model_info.get("name") in model_catalog.RUST_VARIANTS else None
+        if model_name in model_catalog.RUST_VARIANTS:
+            from apps.rust_engine import RustTTS
+            spec = model_catalog.get(model_name)
+            vieneu = RustTTS(spec)
+            current_model_info = {
+                "name": model_name, "backend": "rust", "precision": spec.precision,
+                "device": "cpu", "sample_rate": spec.sample_rate,
+                "supports_emotions": not vieneu.nano,
+            }
+        elif model_name == model_catalog.SUPERTONIC_ID:
             from apps.supertonic_engine import LANGUAGES, SupertonicTTS
             vieneu = SupertonicTTS(_supertonic_dir())
             current_model_info = {
@@ -442,6 +452,8 @@ def load_model_instance(model_name: str = "VieNeu-TTS-v3-Turbo (int8)", device: 
                 "sample_rate": 48_000,
             }
 
+        if old_rust is not None:
+            old_rust.close()
         elapsed = time.time() - t0
         print(f"✅ Mô hình đã sẵn sàng trong {elapsed:.2f}s! Backbone: {current_model_info['name']}")
         _remember_model(current_model_info["name"])
@@ -1210,12 +1222,13 @@ def _tts_infer(seed: Optional[int] = None, **kwargs):
     trí nào: Turbo ONNX lấy mẫu bằng ``np.random``, GPU bằng ``torch``, Nano nhận
     tham số ``seed`` riêng. Kiểm tra tên giọng ngay khi dựng (trước khi đọc)."""
     _require_voice(kwargs.get("voice"))
+    engine = vieneu
     if seed is None:
-        return lambda seg: vieneu.infer(seg, **kwargs)
+        return lambda seg: engine.infer(seg, **kwargs)
     import inspect
 
     seed = int(seed) % (2 ** 32)
-    extra = {"seed": seed} if "seed" in inspect.signature(vieneu.infer).parameters else {}
+    extra = {"seed": seed} if "seed" in inspect.signature(engine.infer).parameters else {}
 
     def run(seg):
         np.random.seed(seed)
@@ -1225,7 +1238,7 @@ def _tts_infer(seed: Optional[int] = None, **kwargs):
                 torch.manual_seed(seed)
             except Exception:
                 pass
-        return vieneu.infer(seg, **kwargs, **extra)
+        return engine.infer(seg, **kwargs, **extra)
 
     return run
 
@@ -1782,6 +1795,13 @@ def _voice_fingerprint(voice_id: str) -> str:
         if isinstance(value, np.ndarray):
             h.update(field.encode())
             h.update(np.ascontiguousarray(value).tobytes())
+        elif isinstance(value, (list, str)):
+            h.update(field.encode())
+            h.update(json.dumps(value).encode())
+    if current_model_info.get("backend") == "rust":
+        prefs = ui_prefs.load()
+        h.update(json.dumps({k: v for k, v in prefs.items() if k.startswith("rust") and k != "rustIdle"},
+                            sort_keys=True).encode())
     return h.hexdigest()
 
 
@@ -2081,6 +2101,7 @@ def _mo_ta_model(spec, *, has_torch: bool, has_cuda: bool) -> Dict[str, Any]:
              "installed": kokoro_installer.pack_ready(p.code) and model_catalog.kokoro_pack_downloaded(p)}
             for p in model_catalog.KOKORO_PACKS
         ] if spec.id in model_catalog.KOKORO_V1_IDS else [],
+        "rust_variant": model_catalog.RUST_VARIANTS.get(spec.id),
         "approx_bytes": spec.approx_bytes,
         "unavailable_reason": ly_do,
         "note": spec.note,
@@ -2127,6 +2148,21 @@ async def switch_model(req: LoadModelReq):
         return {"status": "ok", "current": current_model_info}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Không thể nạp model: {e}")
+
+
+@app.post("/api/models/rust/remove", include_in_schema=False, dependencies=_THIS_MACHINE)
+def remove_rust_model(req: LoadModelReq):
+    """Chỉ gỡ bộ trọng số Rust đã chọn, không xóa giọng đã tạo."""
+    from apps import rust_installer
+    if req.model_name not in model_catalog.RUST_VARIANTS:
+        raise HTTPException(status_code=400, detail="Mô hình Rust không hợp lệ.")
+    with model_lock:
+        if current_model_info.get("name") == req.model_name:
+            raise HTTPException(status_code=409, detail="Hãy đổi mô hình trước khi gỡ.")
+        if model_downloader.get_state()["state"] in ("downloading", "applying"):
+            raise HTTPException(status_code=409, detail="Hãy chờ tải mô hình xong.")
+        rust_installer.uninstall(model_catalog.get(req.model_name))
+    return {"status": "ok"}
 
 
 class DownloadReq(BaseModel):

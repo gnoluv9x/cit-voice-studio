@@ -37,6 +37,12 @@ Không cần tài khoản · Không cần Internet sau khi cài · Văn bản v�
 | 🎧 **Podcast, hội thoại** | 🎬 **Lồng tiếng theo phụ đề** | 🔌 **API cho phần mềm khác** |
 | Mỗi nhân vật một giọng, ghép thành một file audio. | Thả file `.srt`, giọng đọc khớp đúng mốc thời gian của video. | Gọi từ script, phần mềm khác hay AI Agent qua `http://127.0.0.1:8001`. |
 
+### Bản tùy chỉnh 1.0.11
+
+Trên Windows x64, vào **Cài đặt → Mô hình**, chọn **VieNeu Rust Turbo Q8**, **Turbo Base** hoặc **Nano** rồi bấm **Tải về & Áp dụng**. Cả ba chạy trên CPU và hỗ trợ giọng nhân bản. Q8 và Base có thêm ngữ điệu và cảm xúc thử nghiệm. Bấm **Lưu tuỳ chọn** trước khi đọc. Muốn gỡ một bản Rust, chuyển sang mô hình khác rồi bấm **Gỡ mô hình**.
+
+Xem [dung lượng và kết quả đo tốc độ](docs/vieneu-rust.md). Mô hình mặc định vẫn là Turbo INT8.
+
 ### Bản tùy chỉnh 1.0.10
 
 - Chọn giao diện tiếng Việt hoặc tiếng Anh và tải Kokoro v1.1-zh ONNX FP32 trong Cài đặt. Bạn có thể đóng thông báo nếu cài mô hình gặp lỗi.

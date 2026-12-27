@@ -15,11 +15,13 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { removeRustModel } from "../api";
 import { useModelDownload } from "../hooks/useModelDownload";
 import type { LanguagePack, ModelOption } from "../types";
 import { useUiText } from "../ui-language";
 import type { UiText } from "../ui-text";
 import { ModelOperationStatus } from "./model-operation-status";
+import { RustVoiceSettings } from "./RustVoiceSettings";
 
 interface ModelManagerProps {
   apiUrl: string;
@@ -118,6 +120,7 @@ interface ModelRowProps {
   model: ModelOption;
   onAction: (m: ModelOption) => void;
   onAddPack: (m: ModelOption, pack: LanguagePack) => void;
+  onRemove: () => Promise<void>;
   pending?: "downloading" | "applying";
 }
 
@@ -185,10 +188,23 @@ function ModelRow({
   disabled,
   onAction,
   onAddPack,
+  onRemove,
   pending,
 }: ModelRowProps) {
   const tr = useUiText();
 
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState("");
+  const remove = async () => {
+    setError("");
+    try {
+      await onRemove();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setConfirm(false);
+    }
+  };
   const khongChayDuoc = model.compatible === false;
   const { title, tags } = tachTen(model.name);
   const tt = trangThai(tr, model);
@@ -238,6 +254,41 @@ function ModelRow({
           <span className="model-card-status-text">{tt.text}</span>
           {ghiChu && <span className="model-card-note">{ghiChu}</span>}
         </p>
+        {model.rust_variant && model.downloaded && !dangDung && (
+          <div className="model-card-packs">
+            {confirm ? (
+              <>
+                <span>{tr("Gỡ mô hình và giữ lại giọng đã tạo?")}</span>
+                <button
+                  className="model-pack-button"
+                  disabled={disabled}
+                  onClick={remove}
+                  type="button"
+                >
+                  {tr("Gỡ mô hình")}
+                </button>
+                <button
+                  className="model-pack-button"
+                  disabled={disabled}
+                  onClick={() => setConfirm(false)}
+                  type="button"
+                >
+                  {tr("Huỷ")}
+                </button>
+              </>
+            ) : (
+              <button
+                className="model-pack-button"
+                disabled={disabled}
+                onClick={() => setConfirm(true)}
+                type="button"
+              >
+                {tr("Gỡ mô hình")}
+              </button>
+            )}
+            {error && <span role="alert">{tr(error)}</span>}
+          </div>
+        )}
         <PackList disabled={disabled} model={model} onAddPack={onAddPack} />
       </div>
 
@@ -295,6 +346,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
     download,
     apply,
     cancel,
+    refresh,
   } = useModelDownload(apiUrl, enabled && isExpanded);
   const previousModelRef = useRef<string | null>(null);
   const operationRef = useRef<HTMLDivElement>(null);
@@ -335,6 +387,8 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
     }
   }, [current, onModelSwitched]);
 
+  const [removing, setRemoving] = useState(false);
+  const activeRust = models.find((m) => m.id === current)?.rust_variant;
   const dangChay =
     status.state === "downloading" || status.state === "applying";
 
@@ -397,16 +451,32 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
               status={status}
             />
           </div>
+          {activeRust && (
+            <RustVoiceSettings
+              apiUrl={apiUrl}
+              key={current}
+              variant={activeRust}
+            />
+          )}
           <div className="model-list">
             {models.map((m) => (
               <ModelRow
                 dangDung={current === m.id}
-                disabled={dangChay || busy}
+                disabled={dangChay || busy || removing}
                 key={m.id}
                 model={m}
                 onAction={xuLy}
                 onAddPack={(model, p) => {
                   download(model.id, p.code);
+                }}
+                onRemove={async () => {
+                  setRemoving(true);
+                  try {
+                    await removeRustModel(apiUrl, m.id);
+                    await refresh();
+                  } finally {
+                    setRemoving(false);
+                  }
                 }}
                 pending={
                   status.model_id === m.id && dangChay

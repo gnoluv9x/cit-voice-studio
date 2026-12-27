@@ -286,6 +286,51 @@ def _can_tu_cai_gpu_deps(spec) -> bool:
     return "torch" in spec.requires and model_catalog.frozen_gpu_autoinstall_possible()
 
 
+def _download_hub(spec):
+    # 1. Ghim sha + đo tổng byte thật. Mạng hỏng ở đây thì cache chưa bị đụng.
+    ke_hoach = []
+    tong = 0
+    for src in spec.sources:
+        info = _model_info(src.repo, src.revision)
+        byte_repo = sum(
+            getattr(s, "size", 0) or 0
+            for s in getattr(info, "siblings", [])
+            if _khop(getattr(s, "rfilename", ""), src.allow_patterns)
+        )
+        tong += byte_repo
+        ke_hoach.append((src, src.revision or info.sha, byte_repo))
+
+    if tong <= 0:
+        tong = spec.approx_bytes  # metadata không có size thì dùng con số ước lượng
+        # Không đo được từng nguồn thì chia đều, để thanh tiến trình vẫn nhúc nhích.
+        deu = tong // max(len(ke_hoach), 1)
+        ke_hoach = [(src, sha, deu) for src, sha, _ in ke_hoach]
+    _set_state(total_bytes=tong)
+
+    # 2. Đủ chỗ trên ổ chưa.
+    du, ly_do = _du_cho_trong_o(tong)
+    if not du:
+        raise RuntimeError(ly_do)
+
+    # 3. Tải. `revision=sha` bắt buộc: không ghim thì file rơi rải rác qua
+    #    nhiều revision, `speaker_encoder.onnx` kẹt ở sha cũ, và voice
+    #    cloning chết khi offline.
+    da_xong = 0
+    for src, sha, byte_repo in ke_hoach:
+        _dat_nguon(da_xong, byte_repo)
+        _snapshot_download(
+            repo_id=src.repo,
+            repo_type="model",
+            revision=sha,
+            allow_patterns=list(src.allow_patterns),
+            tqdm_class=_ProgressTqdm,
+            max_workers=4,
+            **({"set_main_ref": False} if src.revision else {}),
+        )
+        da_xong += byte_repo
+        _set_state(done_bytes=da_xong)
+
+
 def _chay(spec, auto_apply: bool, apply_fn) -> None:
     """Thân worker. Chạy đồng bộ - `start()` mới là cái ném nó sang thread nền.
 
@@ -298,49 +343,19 @@ def _chay(spec, auto_apply: bool, apply_fn) -> None:
     )
 
     try:
-        # 1. Ghim sha + đo tổng byte thật. Mạng hỏng ở đây thì cache chưa bị đụng.
-        ke_hoach = []
-        tong = 0
-        for src in spec.sources:
-            info = _model_info(src.repo, src.revision)
-            byte_repo = sum(
-                getattr(s, "size", 0) or 0
-                for s in getattr(info, "siblings", [])
-                if _khop(getattr(s, "rfilename", ""), src.allow_patterns)
-            )
-            tong += byte_repo
-            ke_hoach.append((src, src.revision or info.sha, byte_repo))
+        if spec.id in model_catalog.RUST_VARIANTS:
+            from apps import rust_installer
 
-        if tong <= 0:
-            tong = spec.approx_bytes  # metadata không có size thì dùng con số ước lượng
-            # Không đo được từng nguồn thì chia đều, để thanh tiến trình vẫn nhúc nhích.
-            deu = tong // max(len(ke_hoach), 1)
-            ke_hoach = [(src, sha, deu) for src, sha, _ in ke_hoach]
-        _set_state(total_bytes=tong)
+            def report(done, total, name):
+                if _cancel.is_set():
+                    raise Cancelled()
+                _set_state(done_bytes=done, total_bytes=total, current_file=name)
 
-        # 2. Đủ chỗ trên ổ chưa.
-        du, ly_do = _du_cho_trong_o(tong)
-        if not du:
-            _set_state(state="error", message=ly_do)
-            return
-
-        # 3. Tải. `revision=sha` bắt buộc: không ghim thì file rơi rải rác qua
-        #    nhiều revision, `speaker_encoder.onnx` kẹt ở sha cũ, và voice
-        #    cloning chết khi offline.
-        da_xong = 0
-        for src, sha, byte_repo in ke_hoach:
-            _dat_nguon(da_xong, byte_repo)
-            _snapshot_download(
-                repo_id=src.repo,
-                repo_type="model",
-                revision=sha,
-                allow_patterns=list(src.allow_patterns),
-                tqdm_class=_ProgressTqdm,
-                max_workers=4,
-                **({"set_main_ref": False} if src.revision else {}),
-            )
-            da_xong += byte_repo
-            _set_state(done_bytes=da_xong)
+            rust_installer.install(spec, report)
+            if _cancel.is_set():
+                raise Cancelled()
+        else:
+            _download_hub(spec)
 
         # 3b. Bản .exe không kèm PyTorch - mô hình cần torch (v3 Turbo GPU) thì
         #     tự dựng venv riêng và cài vào đây, TRƯỚC khi giữ model_lock ở bước áp

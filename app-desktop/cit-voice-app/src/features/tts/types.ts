@@ -92,6 +92,7 @@ export interface ModelOption {
   /** Gói ngôn ngữ tải thêm (Kokoro: tiếng Nhật, tiếng Trung). */
   packs?: LanguagePack[];
   precision: string;
+  rust_variant?: "q8" | "base" | "nano" | null;
   supports_cloning: boolean;
   supports_streaming: boolean;
   /** Lý do không dùng được, để hiển thị cho người dùng thay vì để họ đâm vào tường. */
