@@ -61,6 +61,7 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import { PdfReaderTab } from "./components/PdfReaderTab";
 import { PronunciationDictionaryModal } from "./components/PronunciationDictionary";
 import { ReadingControls } from "./components/ReadingControls";
+import { RustVoiceSettings } from "./components/RustVoiceSettings";
 import { SavedFileToast } from "./components/SavedFileToast";
 import { SettingsModal } from "./components/SettingsModal";
 import { TermsGate } from "./components/TermsGate";
@@ -207,6 +208,7 @@ export const TtsStudio: React.FC = () => {
   const [voices, setVoices] = useState<VoiceOption[]>([]);
   // Kha nang cua mo hinh dang chay (tu /health): ngon ngu doc duoc, co nhan ban khong.
   const [modelLanguages, setModelLanguages] = useState<LanguageOption[]>([]);
+  const [isRust, setIsRust] = useState(false);
   const [supportsCloning, setSupportsCloning] = useState(true);
   const [supportsEmotions, setSupportsEmotions] = useState(true);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string>("");
@@ -503,6 +505,7 @@ export const TtsStudio: React.FC = () => {
         setText((current) =>
           sampleForModel(current, health.languages?.[0]?.code)
         );
+        setIsRust(health.backend === "rust");
         setSupportsCloning(health.supports_cloning ?? true);
         setSupportsEmotions(health.supports_emotions ?? true);
         setSupportsSeed(health.supports_seed ?? true);
@@ -965,6 +968,15 @@ export const TtsStudio: React.FC = () => {
               {/* Tab đọc văn bản một giọng */}
               {activeTab === "tts" && (
                 <div className="studio-tts-layout">
+                  {isRust && connectionStatus === "connected" && (
+                    <RustVoiceSettings
+                      apiUrl={settings.apiUrl}
+                      disabled={isGenerating}
+                      key={`${settings.apiUrl}:${engineName}`}
+                      turbo={supportsEmotions}
+                      voices={voices}
+                    />
+                  )}
                   {/* Cột giữa: văn bản và công cụ cảm xúc */}
                   <div className="studio-editor-area">
                     <TextEditor

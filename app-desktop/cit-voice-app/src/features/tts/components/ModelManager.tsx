@@ -21,7 +21,6 @@ import type { LanguagePack, ModelOption } from "../types";
 import { useUiText } from "../ui-language";
 import type { UiText } from "../ui-text";
 import { ModelOperationStatus } from "./model-operation-status";
-import { RustVoiceSettings } from "./RustVoiceSettings";
 
 interface ModelManagerProps {
   apiUrl: string;
@@ -388,7 +387,6 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
   }, [current, onModelSwitched]);
 
   const [removing, setRemoving] = useState(false);
-  const activeRust = models.find((m) => m.id === current)?.rust_variant;
   const dangChay =
     status.state === "downloading" || status.state === "applying";
 
@@ -451,13 +449,6 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
               status={status}
             />
           </div>
-          {activeRust && (
-            <RustVoiceSettings
-              apiUrl={apiUrl}
-              key={current}
-              variant={activeRust}
-            />
-          )}
           <div className="model-list">
             {models.map((m) => (
               <ModelRow

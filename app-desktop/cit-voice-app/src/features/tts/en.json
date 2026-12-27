@@ -785,6 +785,8 @@
   "Không tải được tuỳ chọn VieNeu Rust.": "Could not load VieNeu Rust settings.",
   "Không lưu được tuỳ chọn VieNeu Rust.": "Could not save VieNeu Rust settings.",
   "Đã lưu. Áp dụng từ lần đọc tiếp theo.": "Saved. Changes apply to your next reading.",
+  "Giải phóng bộ nhớ": "Release memory",
+  "Giọng tham chiếu": "Reference voice",
   "Giải phóng bộ nhớ khi ngừng đọc": "Release memory when idle",
   "Sau 20 giây": "After 20 seconds",
   "Sau 1 phút": "After 1 minute",

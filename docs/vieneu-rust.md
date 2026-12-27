@@ -12,6 +12,8 @@ Lần đầu tải thêm khoảng 13 MiB cho [VieNeu-TTS-Rust v0.2.8](https://gi
 
 ## Tuỳ chỉnh
 
+Sau khi chọn mô hình Rust, mở **Đọc văn bản**. Các tuỳ chọn nằm ngay phía trên ô nhập văn bản và danh sách giọng. Phần **Cài đặt → Mô hình** vẫn dùng để tải, đổi và gỡ mô hình.
+
 - Chọn thời gian giải phóng bộ nhớ sau khi ngừng đọc. Mặc định là 20 giây. Lần đọc tiếp theo có thể mất thêm thời gian nạp lại.
 - Với Turbo, chọn ngữ điệu và thử cảm xúc. Cường độ áp dụng cho vui, buồn, giận và gấp gáp. Khi chọn thêm giọng tham chiếu, mức pha cao có thể làm thay đổi âm sắc.
 - Bấm **Lưu tuỳ chọn** để áp dụng từ lần đọc sau. Hai bản Turbo dùng chung tuỳ chọn cảm xúc. Nano dùng nhóm giọng riêng.

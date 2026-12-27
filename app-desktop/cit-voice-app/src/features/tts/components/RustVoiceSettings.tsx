@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchUiPrefs, fetchVoices, saveUiPrefs, type UiPrefs } from "../api";
+import { fetchUiPrefs, saveUiPrefs, type UiPrefs } from "../api";
 import type { VoiceOption } from "../types";
 import { useUiText } from "../ui-language";
 
@@ -14,90 +14,90 @@ const emotions = [
   ["kinh_di", "Kinh dị"],
   ["trang_trong", "Trang trọng"],
 ];
-const inputStyle =
-  "mt-1 block w-full rounded-lg border border-border bg-background p-2 text-foreground";
+
+interface RustVoiceSettingsProps {
+  apiUrl: string;
+  disabled: boolean;
+  turbo: boolean;
+  voices: VoiceOption[];
+}
 
 export function RustVoiceSettings({
   apiUrl,
-  variant,
-}: {
-  apiUrl: string;
-  variant: string;
-}) {
+  disabled,
+  turbo,
+  voices,
+}: RustVoiceSettingsProps) {
   const tr = useUiText();
-  const turbo = variant !== "nano";
-  const [voices, setVoices] = useState<VoiceOption[]>([]);
   const [prefs, setPrefs] = useState<UiPrefs>();
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle"
+  );
+  const saving = status === "saving";
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    Promise.all([
-      fetchUiPrefs(apiUrl, signal),
-      turbo ? fetchVoices(apiUrl, signal) : [],
-    ])
-      .then(([data, list]) => {
+    fetchUiPrefs(apiUrl, signal)
+      .then((data) => {
         if (signal.aborted) {
           return;
         }
-        setVoices(list);
         setPrefs({
           rustIdle: data.rustIdle ?? 20,
           ...(turbo && {
             rustProsody: data.rustProsody ?? "auto",
             rustEmotion: data.rustEmotion ?? "neutral",
             rustStrength: data.rustStrength ?? 1,
-            rustEmotionRef: list.some((v) => v.id === data.rustEmotionRef)
-              ? data.rustEmotionRef
-              : "",
+            rustEmotionRef: data.rustEmotionRef ?? "",
             rustRefWeight: data.rustRefWeight ?? 0.35,
           }),
         });
       })
       .catch(() => {
         if (!signal.aborted) {
-          setMessage("Không tải được tuỳ chọn VieNeu Rust.");
+          setStatus("error");
         }
       });
     return () => controller.abort();
   }, [apiUrl, turbo]);
 
+  // Dùng danh sách giọng hiện tại để cập nhật ngay sau khi thêm hoặc xoá giọng.
+  const reference =
+    voices.find((voice) => voice.id === prefs?.rustEmotionRef)?.id ?? "";
   function edit(changes: UiPrefs) {
-    setMessage("");
+    setStatus("idle");
     setPrefs((prev) => ({ ...prev, ...changes }));
   }
   async function save() {
     if (!prefs) {
       return;
     }
-    setSaving(true);
+    setStatus("saving");
     try {
-      await saveUiPrefs(apiUrl, prefs);
-      setMessage("Đã lưu. Áp dụng từ lần đọc tiếp theo.");
+      await saveUiPrefs(
+        apiUrl,
+        turbo ? { ...prefs, rustEmotionRef: reference } : prefs
+      );
+      setStatus("saved");
     } catch {
-      setMessage("Không lưu được tuỳ chọn VieNeu Rust.");
-    } finally {
-      setSaving(false);
+      setStatus("error");
     }
   }
 
   if (!prefs) {
-    return message ? <p role="alert">{tr(message)}</p> : null;
+    return status === "error" ? (
+      <p className="studio-rust-settings" role="alert">
+        {tr("Không tải được tuỳ chọn VieNeu Rust.")}
+      </p>
+    ) : null;
   }
   return (
-    <fieldset
-      className="rounded-xl border border-border p-3 text-sm"
-      disabled={saving}
-    >
-      <legend className="px-1 font-semibold">
-        {tr("Tuỳ chọn VieNeu Rust")}
-      </legend>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label>
-          {tr("Giải phóng bộ nhớ khi ngừng đọc")}
+    <fieldset className="studio-rust-settings" disabled={saving || disabled}>
+      <legend className="sr-only">{tr("Tuỳ chọn VieNeu Rust")}</legend>
+      <div className="studio-rust-fields">
+        <label title={tr("Giải phóng bộ nhớ khi ngừng đọc")}>
+          {tr("Giải phóng bộ nhớ")}
           <select
-            className={inputStyle}
             onChange={(e) => edit({ rustIdle: Number(e.target.value) })}
             value={prefs.rustIdle}
           >
@@ -112,7 +112,6 @@ export function RustVoiceSettings({
             <label>
               {tr("Ngữ điệu")}
               <select
-                className={inputStyle}
                 onChange={(e) => edit({ rustProsody: e.target.value })}
                 value={prefs.rustProsody}
               >
@@ -124,7 +123,6 @@ export function RustVoiceSettings({
             <label>
               {tr("Cảm xúc (thử nghiệm)")}
               <select
-                className={inputStyle}
                 onChange={(e) => edit({ rustEmotion: e.target.value })}
                 value={prefs.rustEmotion}
               >
@@ -135,30 +133,11 @@ export function RustVoiceSettings({
                 ))}
               </select>
             </label>
-            {["vui", "buon", "gian", "gap_gap"].includes(
-              prefs.rustEmotion ?? ""
-            ) && (
-              <label>
-                {tr("Cường độ cảm xúc")} · {prefs.rustStrength}
-                <input
-                  className="mt-3 block w-full"
-                  max={2}
-                  min={0}
-                  onChange={(e) =>
-                    edit({ rustStrength: Number(e.target.value) })
-                  }
-                  step={0.1}
-                  type="range"
-                  value={prefs.rustStrength}
-                />
-              </label>
-            )}
-            <label>
-              {tr("Giọng tham chiếu cảm xúc")}
+            <label title={tr("Giọng tham chiếu cảm xúc")}>
+              {tr("Giọng tham chiếu")}
               <select
-                className={inputStyle}
                 onChange={(e) => edit({ rustEmotionRef: e.target.value })}
-                value={prefs.rustEmotionRef}
+                value={reference}
               >
                 <option value="">{tr("Không dùng")}</option>
                 {voices.map((v) => (
@@ -168,34 +147,57 @@ export function RustVoiceSettings({
                 ))}
               </select>
             </label>
-            {prefs.rustEmotionRef && (
-              <label>
-                {tr("Tỷ lệ pha giọng tham chiếu")} ·{" "}
-                {Math.round((prefs.rustRefWeight ?? 0.35) * 100)}%
-                <input
-                  className="mt-3 block w-full"
-                  max={1}
-                  min={0}
-                  onChange={(e) =>
-                    edit({ rustRefWeight: Number(e.target.value) })
-                  }
-                  step={0.05}
-                  type="range"
-                  value={prefs.rustRefWeight}
-                />
-              </label>
-            )}
           </>
         )}
+        <div className="studio-rust-save">
+          <span role="status">
+            {status === "saved" ? tr("Đã lưu") : "VieNeu Rust"}
+          </span>
+          <button className="model-card-action" onClick={save} type="button">
+            {tr(saving ? "Đang lưu..." : "Lưu tuỳ chọn")}
+          </button>
+        </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button className="model-card-action" onClick={save} type="button">
-          {tr("Lưu tuỳ chọn")}
-        </button>
-        <span className="text-muted-foreground" role="status">
-          {tr(message)}
-        </span>
-      </div>
+      {turbo && (
+        <div className="studio-rust-sliders">
+          {["vui", "buon", "gian", "gap_gap"].includes(
+            prefs.rustEmotion ?? ""
+          ) && (
+            <label>
+              {tr("Cường độ cảm xúc")} · {prefs.rustStrength}
+              <input
+                max={2}
+                min={0}
+                onChange={(e) => edit({ rustStrength: Number(e.target.value) })}
+                step={0.1}
+                type="range"
+                value={prefs.rustStrength}
+              />
+            </label>
+          )}
+          {reference && (
+            <label>
+              {tr("Tỷ lệ pha giọng tham chiếu")} ·{" "}
+              {Math.round((prefs.rustRefWeight ?? 0.35) * 100)}%
+              <input
+                max={1}
+                min={0}
+                onChange={(e) =>
+                  edit({ rustRefWeight: Number(e.target.value) })
+                }
+                step={0.05}
+                type="range"
+                value={prefs.rustRefWeight}
+              />
+            </label>
+          )}
+        </div>
+      )}
+      {status === "error" && (
+        <p className="mt-1 text-rose-500 text-xs" role="alert">
+          {tr("Không lưu được tuỳ chọn VieNeu Rust.")}
+        </p>
+      )}
     </fieldset>
   );
 }
