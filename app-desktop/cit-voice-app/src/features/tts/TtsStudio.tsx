@@ -233,7 +233,7 @@ export const TtsStudio: React.FC = () => {
   const [currentAudioBlob, setCurrentAudioBlob] = useState<Blob | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   // Tao kem phu de .srt (doc theo tung cau de do moc thoi gian that).
-  const [withSubtitles, setWithSubtitles] = useState(false);
+  const [withSubtitles, setWithSubtitles] = useState(true);
   // "Ổn định": seed cố định nên cùng văn bản + giọng ra y hệt nhau, kể cả sau khi
   // mở lại app. Mặc định tắt để giữ cách đọc cũ (mỗi lần một ngữ điệu).
   const [stableVoice, setStableVoice] = useState(false);
