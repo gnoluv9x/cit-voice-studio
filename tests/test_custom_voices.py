@@ -79,6 +79,58 @@ class CustomVoiceTests(unittest.TestCase):
         np.testing.assert_allclose(args[1], embedding, atol=1e-6)
         np.testing.assert_array_equal(args[2], codes)
 
+    def rename(self, old, new):
+        return self.client.post("/api/voices/custom/rename", data={"name": old, "new_name": new})
+
+    def test_rename_preserves_profile_preferences_and_reload(self):
+        self.assertEqual(self.save_voice("Gốc").status_code, 200)
+        profile = json.loads(self.path.read_text("utf8"))["presets"]["Gốc"]
+        with patch.object(ws.ui_prefs, "settings_path", return_value=self.path.with_name("prefs.json")):
+            ws.ui_prefs.update({"defaultVoiceId": "Gốc", "rustEmotionRef": "Gốc"})
+            result = self.rename("Gốc", "  Kể chuyện  ")
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(ws.ui_prefs.load(), {"defaultVoiceId": "Kể chuyện", "rustEmotionRef": "Kể chuyện"})
+        self.assertNotIn("Gốc", self.tts._preset_voices)
+        self.assertEqual(json.loads(self.path.read_text("utf8"))["presets"], {"Kể chuyện": profile})
+        self.assert_can_generate(self.tts, "Kể chuyện")
+        reloaded = make_tts()
+        reloaded.load_extra_voices(self.path)
+        with patch.object(ws, "vieneu", reloaded):
+            self.assert_can_generate(reloaded, "Kể chuyện")
+
+    def test_rust_nano_rename_preserves_profile_and_turbo_reference(self):
+        from apps.rust_engine import RustTTS
+
+        profile = {"speaker_emb": [0.5], "raw_ref_emb": [1], "style": [[0.1]], "is_custom": True}
+        self.path.write_text(json.dumps({"presets": {"A": profile}}), encoding="utf8")
+        engine = RustTTS.__new__(RustTTS)
+        engine._preset_voices = {}
+        engine.load_extra_voices(self.path)
+        with patch.object(ws, "vieneu", engine), \
+                patch.object(ws, "current_model_info", {"name": "VieNeu Rust Nano"}), \
+                patch.object(ws.ui_prefs, "settings_path", return_value=self.path.with_name("prefs.json")):
+            ws.ui_prefs.update({"rustEmotionRef": "A"})
+            self.assertEqual(self.rename("A", "B").status_code, 200)
+            self.assertEqual(ws.ui_prefs.load()["rustEmotionRef"], "A")
+            self.assertEqual(engine._preset_voices, {"B": profile})
+            engine._preset_voices = {}
+            engine.load_extra_voices(self.path)
+            self.assertEqual(engine._preset_voices, {"B": profile})
+
+    def test_invalid_rename_and_write_failure_leave_original_intact(self):
+        preset = next(iter(self.tts._preset_voices))
+        self.save_voice("A")
+        self.save_voice("B")
+        before = self.path.read_bytes()
+        for old, new, status in [(preset, "C", 400), ("A", " ", 400), ("A", "B", 409),
+                                 ("A", preset, 409), ("A", "x/y", 400), ("missing", "C", 404)]:
+            self.assertEqual(self.rename(old, new).status_code, status)
+        with patch.object(ws.os, "replace", side_effect=OSError("disk full")):
+            self.assertEqual(self.rename("A", "C").status_code, 500)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertIn("A", self.tts._preset_voices)
+        self.assertNotIn("C", self.tts._preset_voices)
+
     def test_save_list_generate_and_reload_fp32(self):
         response = self.save_voice("  Giọng của tôi  ")
         self.assertEqual(response.status_code, 200, response.text)

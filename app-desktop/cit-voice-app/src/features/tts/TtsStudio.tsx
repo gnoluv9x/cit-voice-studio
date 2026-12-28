@@ -34,6 +34,7 @@ import {
   fetchVoices,
   generateToHistory,
   type LanguageOption,
+  renameCustomVoice,
   revealHistory,
   saveHistory,
   saveUiPrefs,
@@ -559,6 +560,34 @@ export const TtsStudio: React.FC = () => {
     setSelectedVoiceId(voiceId);
   };
 
+  const [renamedVoice, setRenamedVoice] = useState<{
+    from: string;
+    to: string;
+  }>();
+  const handleRenameVoice = async (from: string, name: string) => {
+    const { voice_id: to, prefs_saved } = await renameCustomVoice(
+      settings.apiUrl,
+      from,
+      name
+    );
+    setVoices((list) =>
+      list.map((v) => (v.id === from ? { ...v, id: to, name: to } : v))
+    );
+    setSelectedVoiceId((current) => (current === from ? to : current));
+    setRenamedVoice({ from, to });
+    if (settings.defaultVoiceId === from) {
+      appliedDefaultVoice.current = to;
+      const next = { ...settings, defaultVoiceId: to };
+      setSettings(next);
+      localStorage.setItem("cit_voice_settings", JSON.stringify(next));
+    }
+    if (prefs_saved === false) {
+      setErrorMessage(
+        tr("Đã đổi tên giọng nhưng không lưu được tuỳ chọn giọng.")
+      );
+    }
+  };
+
   // Xoá giọng nhân bản đã lưu rồi nạp lại danh sách. Giọng đang chọn bị xoá thì
   // chuyển về giọng đầu danh sách; các tab khác nhận danh sách mới qua `voices`.
   const handleDeleteCustomVoice = async (voiceId: string) => {
@@ -973,6 +1002,7 @@ export const TtsStudio: React.FC = () => {
                       apiUrl={settings.apiUrl}
                       disabled={isGenerating}
                       key={`${settings.apiUrl}:${engineName}`}
+                      renamedVoice={renamedVoice}
                       turbo={supportsEmotions}
                       voices={voices}
                     />
@@ -1000,6 +1030,7 @@ export const TtsStudio: React.FC = () => {
                         disabled={isGenerating}
                         onCloneVoice={() => setActiveTab("clone")}
                         onDeleteVoice={handleDeleteCustomVoice}
+                        onRenameVoice={handleRenameVoice}
                         onSelectVoice={setSelectedVoiceId}
                         selectedVoiceId={selectedVoiceId}
                         voices={voices}

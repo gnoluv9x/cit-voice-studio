@@ -18,6 +18,7 @@ const emotions = [
 interface RustVoiceSettingsProps {
   apiUrl: string;
   disabled: boolean;
+  renamedVoice?: { from: string; to: string };
   turbo: boolean;
   voices: VoiceOption[];
 }
@@ -25,6 +26,7 @@ interface RustVoiceSettingsProps {
 export function RustVoiceSettings({
   apiUrl,
   disabled,
+  renamedVoice,
   turbo,
   voices,
 }: RustVoiceSettingsProps) {
@@ -60,6 +62,16 @@ export function RustVoiceSettings({
       });
     return () => controller.abort();
   }, [apiUrl, turbo]);
+
+  useEffect(() => {
+    if (renamedVoice) {
+      setPrefs((prev) =>
+        prev?.rustEmotionRef === renamedVoice.from
+          ? { ...prev, rustEmotionRef: renamedVoice.to }
+          : prev
+      );
+    }
+  }, [renamedVoice]);
 
   // Dùng danh sách giọng hiện tại để cập nhật ngay sau khi thêm hoặc xoá giọng.
   const reference =

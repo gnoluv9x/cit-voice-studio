@@ -422,6 +422,22 @@ export async function addCustomVoice(
   return await response.json();
 }
 
+export async function renameCustomVoice(
+  apiUrl: string,
+  name: string,
+  newName: string
+): Promise<{ voice_id: string; prefs_saved?: boolean }> {
+  const response = await fetch(`${clean(apiUrl)}/api/voices/custom/rename`, {
+    method: "POST",
+    body: new URLSearchParams({ name, new_name: newName }),
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => null);
+    throw new Error(err?.detail || "Không lưu được tên giọng.");
+  }
+  return response.json();
+}
+
 export async function deleteCustomVoice(
   apiUrl: string,
   name: string

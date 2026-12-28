@@ -1722,6 +1722,67 @@ def consent_info():
     return {"rights_statement": terms.VOICE_RIGHTS_STATEMENT, "terms_version": terms.TERMS_VERSION}
 
 
+def _rename_voice_record(path: Path, name: str, new_name: str):
+    # Giữ nguyên cả dữ liệu riêng của Rust và các giọng chưa nạp vào bộ nhớ.
+    data = json.loads(path.read_text(encoding="utf-8"))
+    records = data["presets"]
+    if name not in records:
+        raise HTTPException(404, "Không tìm thấy giọng tuỳ chỉnh.")
+    if new_name in records:
+        raise HTTPException(409, "Tên giọng đã tồn tại. Vui lòng chọn tên khác.")
+    data["presets"] = {new_name if key == name else key: value for key, value in records.items()}
+    if data.get("default_voice") == name:
+        data["default_voice"] = new_name
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            json.dump(data, out, ensure_ascii=False)
+        os.replace(tmp, path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
+@app.post("/api/voices/custom/rename", include_in_schema=False)
+async def rename_custom_voice(name: str = Form(...), new_name: str = Form("")):
+    new_name = new_name.strip()
+    if not new_name or len(new_name) > 200 or "/" in new_name or new_name in {".", ".."}:
+        raise HTTPException(400, "Tên giọng không hợp lệ.")
+    with model_lock:
+        require_model()
+        presets = getattr(vieneu, "_preset_voices", {})
+        if name not in presets:
+            raise HTTPException(404, "Không tìm thấy giọng tuỳ chỉnh.")
+        if not presets[name].get("is_custom"):
+            raise HTTPException(400, "Không thể đổi tên giọng có sẵn.")
+        if new_name == name:
+            return {"voice_id": name}
+        aliases = getattr(vieneu, "_voice_aliases", {})
+        if new_name in presets or new_name in aliases:
+            raise HTTPException(409, "Tên giọng đã tồn tại. Vui lòng chọn tên khác.")
+        try:
+            _rename_voice_record(_custom_voices_path(), name, new_name)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(500, "Không lưu được tên giọng.") from exc
+        vieneu._preset_voices = {new_name if k == name else k: v for k, v in presets.items()}
+        if getattr(vieneu, "_default_voice", None) == name:
+            vieneu._default_voice = new_name
+        for alias, target in aliases.items():
+            if target == name:
+                aliases[alias] = new_name
+        prefs = ui_prefs.load()
+        # Nano có kho giọng riêng, không dùng giọng tham chiếu cảm xúc của Turbo.
+        keys = ["defaultVoiceId"]
+        if "nano" not in current_model_info.get("name", "").lower():
+            keys.append("rustEmotionRef")
+        changes = {key: new_name for key in keys if prefs.get(key) == name}
+        if changes:
+            try:
+                ui_prefs.update(changes)
+            except OSError:
+                return {"voice_id": new_name, "prefs_saved": False}
+    return {"voice_id": new_name}
+
+
 @app.delete("/api/voices/custom/{name}", include_in_schema=False)
 async def remove_custom_voice(name: str):
     """Xoá một giọng tuỳ chỉnh đã lưu."""

@@ -1,4 +1,13 @@
-import { Check, Loader2, Play, Square, Star, Trash2 } from "lucide-react";
+import {
+  Check,
+  Loader2,
+  Pencil,
+  Play,
+  Square,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { fetchVoicePreview } from "../api";
@@ -110,6 +119,98 @@ function PreviewVoiceButton({
   );
 }
 
+type RenameVoice = (id: string, name: string) => Promise<void>;
+
+function RenameForm({
+  voice,
+  onRename,
+  onClose,
+  disabled,
+}: {
+  voice: VoiceOption;
+  onRename: RenameVoice;
+  onClose: () => void;
+  disabled?: boolean;
+}) {
+  const tr = useUiText();
+  const [name, setName] = useState(voice.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    input.current?.select();
+  }, []);
+  const next = name.trim();
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || disabled || !next || next === voice.name) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await onRename(voice.id, next);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không lưu được tên giọng.");
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="flex flex-col gap-1 rounded-lg border border-primary p-2"
+      onSubmit={save}
+    >
+      <div className="flex items-center gap-1">
+        <input
+          aria-label={tr("Tên giọng mới")}
+          className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-foreground text-sm"
+          disabled={busy || disabled}
+          maxLength={200}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError("");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !busy) {
+              onClose();
+            }
+          }}
+          ref={input}
+          value={name}
+        />
+        <button
+          aria-label={tr("Lưu")}
+          className="rounded p-1 text-primary disabled:opacity-40"
+          disabled={busy || disabled || !next || next === voice.name}
+          title={tr("Lưu")}
+          type="submit"
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Check className="h-4 w-4" />
+          )}
+        </button>
+        <button
+          aria-label={tr("Huỷ")}
+          className="rounded p-1 text-muted-foreground"
+          disabled={busy}
+          onClick={onClose}
+          title={tr("Huỷ")}
+          type="button"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      {error && (
+        <span className="text-rose-500 text-xs" role="alert">
+          {tr(error)}
+        </span>
+      )}
+    </form>
+  );
+}
+
 interface VoiceSelectorProps {
   /** Có thì hiện nút nghe thử trên từng giọng. */
   apiUrl?: string;
@@ -117,6 +218,7 @@ interface VoiceSelectorProps {
   onCloneVoice?: () => void;
   /** Xoá giọng nhân bản đã lưu; không truyền thì không hiện nút xoá. */
   onDeleteVoice?: (voiceId: string) => Promise<void>;
+  onRenameVoice?: RenameVoice;
   onSelectVoice: (voiceId: string) => void;
   selectedVoiceId: string;
   voices: VoiceOption[];
@@ -129,6 +231,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
   selectedVoiceId,
   onSelectVoice,
   onDeleteVoice,
+  onRenameVoice,
   disabled,
 }) => {
   const tr = useUiText();
@@ -170,6 +273,7 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
     setLanguage,
   ]);
   const selectVoice = (voice: VoiceOption) => onSelectVoice(voice.id);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -291,6 +395,21 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
           onToggle={() => togglePreview(voice)}
           state={previewId === voice.id ? previewState : "idle"}
         />
+      )}
+      {onRenameVoice && voice.isCloned && (
+        <button
+          aria-label={tr("Đổi tên giọng {0}", voice.name)}
+          className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-primary disabled:opacity-40"
+          disabled={disabled || deletingId !== null}
+          onClick={() => {
+            stopPreview();
+            setEditingId(voice.id);
+          }}
+          title={tr("Đổi tên giọng {0}", voice.name)}
+          type="button"
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
       )}
       {onDeleteVoice && voice.isCloned && (
         <DeleteVoiceButton
@@ -424,6 +543,17 @@ export const VoiceSelector: React.FC<VoiceSelectorProps> = ({
           </div>
         ) : (
           filteredVoices.map((voice) => {
+            if (onRenameVoice && voice.isCloned && editingId === voice.id) {
+              return (
+                <RenameForm
+                  disabled={disabled}
+                  key={voice.id}
+                  onClose={() => setEditingId(null)}
+                  onRename={onRenameVoice}
+                  voice={voice}
+                />
+              );
+            }
             const isSelected = selectedVoiceId === voice.id;
 
             return (
